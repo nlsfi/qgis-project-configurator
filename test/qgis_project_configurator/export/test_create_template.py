@@ -16,9 +16,6 @@
 # You should have received a copy of the GNU General Public License
 # along with QGIS Project Configurator.  If not, see <https://www.gnu.org/licenses/>.
 
-# Copyright (C) 2026 QGIS Project Configurator Contributors.
-# ...
-
 from pathlib import Path
 from unittest.mock import MagicMock
 
