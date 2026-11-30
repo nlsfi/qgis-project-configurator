@@ -38,7 +38,11 @@ LOGGER = logging.getLogger(__name__)
 CUSTOM_GPKG_LABEL = "Custom Geopackage"
 
 
-class CreateProjectPanelWidget(QgsPanelWidget, CreateProjectPanelWidgetBase):  # type: ignore[valid-type, misc]
+class CreateProjectPanelWidget(
+    QgsPanelWidget,
+    QgsProcessingParametersGenerator,
+    CreateProjectPanelWidgetBase,
+):
     """Widget for creating project."""
 
     config_file_widget: QgsFileWidget
@@ -48,7 +52,8 @@ class CreateProjectPanelWidget(QgsPanelWidget, CreateProjectPanelWidgetBase):  #
     geopackage_file_label: QLabel
 
     def __init__(self, parent: QWidget | None) -> None:
-        super().__init__(parent)
+        QgsPanelWidget.__init__(self, parent)
+        QgsProcessingParametersGenerator.__init__(self)
         self.setupUi(self)
 
         self.config: dict | None = None
@@ -117,10 +122,10 @@ class CreateProjectPanelWidget(QgsPanelWidget, CreateProjectPanelWidgetBase):  #
             self.data_source_combo_box.setCurrentText(CUSTOM_GPKG_LABEL)
 
     @typing.override
-    def createProcessingParameters(  # type: ignore[reportGeneralTypeIssues]
+    def createProcessingParameters(
         self,
-        _flags: "QgsProcessingParametersGenerator.Flag" = QgsProcessingParametersGenerator.Flags(),  # ty: ignore[unresolved-attribute, invalid-parameter-default] # type: ignore[reportAttributeAccessIssue] # noqa: B008, E501
-    ) -> dict | None:
+        flags: object = None,  # Typing workaround for qgis 3 / 4 compatibility
+    ) -> dict[str, typing.Any]:
         try:
             return {
                 "CONFIG_PATH": self.config_file_widget.filePath(),
@@ -130,3 +135,10 @@ class CreateProjectPanelWidget(QgsPanelWidget, CreateProjectPanelWidgetBase):  #
         except Exception as e:
             msg = f"Invalid parameters: {e}"
             raise QgsProcessingException(msg) from e
+
+    def createAndValidateParameters(  # noqa:, N802
+        self,
+        flags: object = None,  # Typing workaround for qgis 3 / 4 compatibility
+    ) -> tuple[dict[str, typing.Any], list[typing.Any]]:
+        """QGIS 4.4+ hook called by AlgorithmWidget.runAlgorithm()."""
+        return self.createProcessingParameters(flags), []
