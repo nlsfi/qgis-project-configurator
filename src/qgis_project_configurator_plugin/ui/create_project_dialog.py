@@ -49,7 +49,7 @@ LOGGER = logging.getLogger(__name__)
 
 
 class CreateProjectDialog(AlgorithmDialog):
-    """Algorithm dialog for creating a project."""
+    """Algorithm dialog/widget for creating a project."""
 
     def __init__(
         self, algorithm: "QgsProcessingAlgorithm", parent: "QWidget | None" = None
@@ -59,5 +59,13 @@ class CreateProjectDialog(AlgorithmDialog):
     def getParametersPanel(  # noqa: N802
         self, _algorithm: "QgsProcessingAlgorithm", parent: "QWidget | None"
     ) -> CreateProjectPanelWidget:
-        """Return the custom parameters panel widget."""
+        """QGIS 3.x / 4.0-4.2 hook."""
         return CreateProjectPanelWidget(parent)
+
+    def createParametersPanel(  # noqa: N802
+        self,
+        *_args: object,
+        **_kwargs: object,
+    ) -> CreateProjectPanelWidget:
+        """QGIS 4.4+ AlgorithmWidget hook."""
+        return CreateProjectPanelWidget(self)
