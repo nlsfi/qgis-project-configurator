@@ -21,7 +21,7 @@ jobs:
     strategy:
       matrix:
         # Adjust image tags as needed
-        qgis-image-tag: [ "3.44.8-noble", "4.0-questing", "latest" ]
+        qgis-image-tag: [ "3.44.8-noble", "4.0-questing", "4.2-resolute", "latest" ]
       fail-fast: false
 
     steps:
