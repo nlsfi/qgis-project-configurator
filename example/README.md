@@ -14,7 +14,7 @@ This directory contains an [example configuration](./config.yaml),
 
 - QGIS
   - While the configuration file makes no assumptions about QGIS version, the
-    example styles are for QGIS version > 4.2
+    example styles are for QGIS version 4.2 and above.
 - At least one of the following:
   - Installation of the QGIS plugin (for graphical use within QGIS)
   - Installation of the python package (for command line use)
