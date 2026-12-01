@@ -81,6 +81,9 @@ class CreateProjectAlgorithm(QgsProcessingAlgorithm):
     def _get_params(
         self, parameters: dict[typing.Any, typing.Any], context: "QgsProcessingContext"
     ) -> CreateProjectParams:
+        data_source = self.parameterAsString(parameters, self.DATA_SOURCE, context)
+        if Path(data_source).exists():
+            data_source = Path(data_source)
         return CreateProjectParams(
             config_path=Path(
                 self.parameterAsFile(parameters, self.CONFIG_PATH, context)
@@ -88,7 +91,7 @@ class CreateProjectAlgorithm(QgsProcessingAlgorithm):
             style_variant=self.parameterAsString(
                 parameters, self.STYLE_VARIANT, context
             ),
-            data_source=self.parameterAsString(parameters, self.DATA_SOURCE, context),
+            data_source=data_source,
         )
 
     def _check_for_empty_project_or_create_new(
