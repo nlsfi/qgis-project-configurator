@@ -30,11 +30,11 @@ from qgis.core import (
 )
 from qgis.PyQt.QtWidgets import QMessageBox, QWidget
 
-from qgis_project_configurator.create_project import (
+from qgis_project_configurator.api import (
     create_project as lib_create_project,
 )
+from qgis_project_configurator.api import load_config
 from qgis_project_configurator.qgis_utils import get_qgis_project_instance, iface
-from qgis_project_configurator.yaml_loader import load_config
 from qgis_project_configurator_plugin.tools.parameters import CreateProjectParams
 from qgis_project_configurator_plugin.ui.create_project_dialog import (
     CreateProjectDialog,

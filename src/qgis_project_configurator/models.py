@@ -18,10 +18,12 @@
 
 from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
+from enum import Enum, auto
 from pathlib import Path
-from typing import Any
+from typing import TYPE_CHECKING, Any
 
-from qgis.core import QgsMapLayer
+if TYPE_CHECKING:
+    from qgis.core import QgsMapLayer
 
 
 @dataclass(frozen=True)
@@ -58,7 +60,7 @@ class Scale:
 MapThemeNames = Sequence[str]
 
 
-MapThemes = Mapping[str, Sequence[QgsMapLayer]]
+MapThemes = Mapping[str, Sequence["QgsMapLayer"]]
 
 
 @dataclass(frozen=True)
@@ -140,3 +142,10 @@ class CompiledConfig:
             return 0
 
         return sum(count(node) for node in self.layer_tree)
+
+
+class ConfigStyle(Enum):
+    """Syntax style for layer syntax in a configuration template."""
+
+    DEFAULT = auto()
+    COMPACT_LAYERS = auto()

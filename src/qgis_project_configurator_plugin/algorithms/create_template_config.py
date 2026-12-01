@@ -31,7 +31,7 @@ from qgis.core import (
     QgsProcessingParameterFolderDestination,
 )
 
-from qgis_project_configurator.create_template import (
+from qgis_project_configurator.api import (
     ConfigStyle,
     create_configuration_template,
 )

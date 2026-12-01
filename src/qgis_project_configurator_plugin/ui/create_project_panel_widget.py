@@ -28,7 +28,7 @@ from qgis.gui import QgsFileWidget, QgsPanelWidget, QgsProcessingParametersGener
 from qgis.PyQt import uic
 from qgis.PyQt.QtWidgets import QComboBox, QLabel, QWidget
 
-from qgis_project_configurator.yaml_loader import load_config
+from qgis_project_configurator.api import load_config
 
 ui_path = resources.files(__package__) / "create_project_panel_widget.ui"
 CreateProjectPanelWidgetBase, _ = uic.loadUiType(ui_path)

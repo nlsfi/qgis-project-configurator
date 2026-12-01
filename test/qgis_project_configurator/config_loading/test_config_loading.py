@@ -18,7 +18,7 @@
 
 from pathlib import Path
 
-from qgis_project_configurator.yaml_loader import load_config
+from qgis_project_configurator.api import load_config
 
 YAML_PATH = Path(__file__).parent.parent.parent / "resources/yaml"
 

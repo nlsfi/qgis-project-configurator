@@ -29,12 +29,12 @@ from qgis.core import (
     QgsProject,
 )
 
-from qgis_project_configurator.create_template import (
+from qgis_project_configurator.api import (
     ConfigStyle,
     create_configuration_template,
 )
 
-MODULE = "qgis_project_configurator.create_template"
+MODULE = "qgis_project_configurator.api.template"
 
 
 def _create_mock_group(

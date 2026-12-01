@@ -33,7 +33,6 @@ from qgis_project_configurator.runtime_profiler import profiler
 LOGGER = logging.getLogger(__name__)
 
 
-# TODO: refactor to use CreateProjectParams
 def create_project(  # noqa: PLR0913, PLR0917
     project: QgsProject,
     config: dict,

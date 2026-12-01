@@ -22,9 +22,9 @@ from unittest.mock import MagicMock
 import pytest
 from pytest_mock import MockerFixture
 
-from qgis_project_configurator.export_styles import export_layer_styles
+from qgis_project_configurator.api import export_layer_styles
 
-MODULE = "qgis_project_configurator.export_styles"
+MODULE = "qgis_project_configurator.api.styles"
 
 
 def test_export_layer_styles(mocker: MockerFixture) -> None:

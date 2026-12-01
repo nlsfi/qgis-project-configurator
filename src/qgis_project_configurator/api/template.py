@@ -18,7 +18,6 @@
 
 import os
 from dataclasses import dataclass
-from enum import Enum, auto
 from pathlib import Path
 from typing import Any
 
@@ -30,22 +29,16 @@ from qgis.core import (
     QgsProject,
 )
 
+from qgis_project_configurator.models import ConfigStyle
 from qgis_project_configurator.qgis_utils import get_qgis_project_instance, save_style
 
 
 @dataclass
-class StyleFolderConfig:
+class _StyleFolderConfig:
     """Style folder config."""
 
     absolute: Path
     relative: Path
-
-
-class ConfigStyle(Enum):
-    """Syntax style for layer syntax in the template."""
-
-    DEFAULT = auto()
-    COMPACT_LAYERS = auto()
 
 
 def _embedded_node_to_config(node: QgsLayerTreeNode) -> dict[str, Any]:
@@ -57,7 +50,7 @@ def _embedded_node_to_config(node: QgsLayerTreeNode) -> dict[str, Any]:
 
 def _group_node_to_config(
     node: QgsLayerTreeNode,
-    style_folder_config: StyleFolderConfig | None,
+    style_folder_config: _StyleFolderConfig | None,
     feedback: QgsProcessingFeedback,
 ) -> dict[str, Any]:
     return {
@@ -73,7 +66,7 @@ def _group_node_to_config(
 
 def _layer_node_to_config(
     node: QgsLayerTreeLayer,
-    style_folder_config: StyleFolderConfig | None,
+    style_folder_config: _StyleFolderConfig | None,
     feedback: QgsProcessingFeedback,
 ) -> dict[str, str] | None:
     layer = node.layer()
@@ -119,7 +112,7 @@ def _layer_node_to_config(
 
 def _tree_node_to_config(
     node: QgsLayerTreeNode,
-    style_folder_config: StyleFolderConfig | None,
+    style_folder_config: _StyleFolderConfig | None,
     feedback: QgsProcessingFeedback,
 ) -> dict | None:
     if node.nodeType() == QgsLayerTreeNode.NodeType.NodeGroup:
@@ -154,7 +147,7 @@ def create_configuration_template(
         style_folder.mkdir(parents=True, exist_ok=True)
 
         relative = Path(os.path.relpath(style_folder, output_file.parent))
-        style_folder_config = StyleFolderConfig(style_folder, relative)
+        style_folder_config = _StyleFolderConfig(style_folder, relative)
     else:
         style_folder_config = None
 
