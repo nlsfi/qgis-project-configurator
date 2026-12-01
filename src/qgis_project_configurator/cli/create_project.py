@@ -21,10 +21,9 @@ import logging
 from pathlib import Path
 from typing import Protocol
 
+from qgis_project_configurator.api import create_project, load_config, write_project
 from qgis_project_configurator.cli.cli_utils import LoggingProcessingFeedback, run_qgis
-from qgis_project_configurator.create_project import create_project, write_project
 from qgis_project_configurator.qgis_utils import get_qgis_project_instance
-from qgis_project_configurator.yaml_loader import load_config
 
 logging.basicConfig(
     level=logging.INFO,

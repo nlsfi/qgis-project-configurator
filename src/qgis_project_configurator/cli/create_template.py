@@ -19,11 +19,11 @@ import argparse
 from pathlib import Path
 from typing import Protocol
 
-from qgis_project_configurator.cli.cli_utils import LoggingProcessingFeedback, run_qgis
-from qgis_project_configurator.create_template import (
+from qgis_project_configurator.api import (
     ConfigStyle,
     create_configuration_template,
 )
+from qgis_project_configurator.cli.cli_utils import LoggingProcessingFeedback, run_qgis
 from qgis_project_configurator.qgis_utils import get_qgis_project_instance
 
 

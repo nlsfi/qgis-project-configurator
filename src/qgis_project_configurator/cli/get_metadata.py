@@ -20,7 +20,7 @@ from json import dumps
 from pathlib import Path
 from typing import Protocol
 
-from qgis_project_configurator.yaml_loader import load_config
+from qgis_project_configurator.api import load_config
 
 
 class GetMetadataArgs(Protocol):
