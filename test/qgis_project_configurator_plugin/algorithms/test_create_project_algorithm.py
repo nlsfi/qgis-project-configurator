@@ -41,6 +41,26 @@ def algorithm():
     return CreateProjectAlgorithm()
 
 
+def _patch_algorithm_params(
+    algorithm: CreateProjectAlgorithm,
+    mocker: MockerFixture,
+    *,
+    config_path: str = "/path/to/config.yaml",
+    style_variant: str = "selected_style_variant",
+    data_source: str = "selected_data_source",
+) -> None:
+    mocker.patch.object(algorithm, "parameterAsFile", return_value=config_path)
+    string_params = {
+        algorithm.STYLE_VARIANT: style_variant,
+        algorithm.DATA_SOURCE: data_source,
+    }
+    mocker.patch.object(
+        algorithm,
+        "parameterAsString",
+        side_effect=lambda _params, name, _ctx: string_params[name],
+    )
+
+
 def test_algorithm_metadata(algorithm: CreateProjectAlgorithm):
     assert algorithm.name() == "create-visualization-project"
     assert algorithm.displayName() == "Create a visualization project"
@@ -61,26 +81,33 @@ def test_init_algorithm_registers_parameters(
     assert mock_add_parameter.call_count == 3
 
 
-def test_qgis_processing_params_parsed_into_create_project_params(
+def test_get_params_with_predefined_data_source(
     algorithm: CreateProjectAlgorithm, mocker: MockerFixture
-):
-    mock_context = MagicMock()
-    mock_parameters = {}
+) -> None:
+    _patch_algorithm_params(algorithm, mocker)
 
-    mocker.patch.object(
-        algorithm, "parameterAsFile", return_value="/path/to/config.yaml"
-    )
-    mocker.patch.object(
-        algorithm,
-        "parameterAsString",
-        side_effect=["selected_style_variant", "selected_data_source"],
-    )
-
-    params = algorithm._get_params(mock_parameters, mock_context)
+    params = algorithm._get_params({}, MagicMock())
 
     assert params.config_path == Path("/path/to/config.yaml")
     assert params.style_variant == "selected_style_variant"
     assert params.data_source == "selected_data_source"
+
+
+def test_get_params_with_custom_gpkg_path(
+    algorithm: CreateProjectAlgorithm,
+    mocker: MockerFixture,
+    tmp_path: Path,
+) -> None:
+    gpkg_path = tmp_path / "custom.gpkg"
+    gpkg_path.touch()
+    _patch_algorithm_params(algorithm, mocker, data_source=str(gpkg_path))
+
+    params = algorithm._get_params({}, MagicMock())
+
+    assert params.config_path == Path("/path/to/config.yaml")
+    assert params.style_variant == "selected_style_variant"
+    assert params.data_source == gpkg_path
+    assert isinstance(params.data_source, Path)
 
 
 class TestProjectPreparation:
