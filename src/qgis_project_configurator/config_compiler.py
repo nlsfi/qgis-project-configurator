@@ -32,6 +32,7 @@ from qgis_project_configurator.models import (
     PostgisSource,
     PrintLayout,
     PrintLayouts,
+    ProjectCreationContext,
     ProjectEntry,
     ProjectProperties,
     Scale,
@@ -45,10 +46,8 @@ def _merge_dicts(defaults: dict, override: dict) -> dict:
     """Merge two dicts, override wins."""
     merged = deepcopy(defaults)
     for key, value in override.items():
-        # If key exists in both & both values are dicts, merge recursively
         if key in merged and isinstance(merged[key], dict) and isinstance(value, dict):
             merged[key] = _merge_dicts(merged[key], value)
-        # Otherwise overwrite or add the value from override
         else:
             merged[key] = deepcopy(value)
     return merged
@@ -60,16 +59,18 @@ class ConfigCompiler:
     def __init__(
         self,
         raw_config: dict,
-        config_dir: Path,
+        config_path: Path,
         data_source: str | Path,
-        project_dir: Path,
         style_variant: str | None = None,
+        *,
+        project_dir: Path | None = None,
     ) -> None:
         self.raw_config = raw_config
-        self.config_dir = config_dir
+        self.config_path = config_path.resolve()
+        self.config_dir = self.config_path.parent
         self.data_source = data_source
         self.style_variant = style_variant
-        self.project_dir = project_dir
+        self.project_dir = project_dir.resolve() if project_dir else None
 
     def compile(self) -> CompiledConfig:
         """Compile the config."""
@@ -80,23 +81,27 @@ class ConfigCompiler:
             ),
             layouts=self._compile_layouts(self.raw_config.get("layouts", [])),
             metadata=self.raw_config.get("metadata") or {},  # TODO: Metadata structure
+            context=ProjectCreationContext(
+                config_path=self.config_path,
+                data_source=self.data_source,
+                style_variant=self.style_variant,
+            ),
         )
 
     def _compile_layer_tree(
         self, tree: list, parent_defaults: dict | None = None
     ) -> LayerTree:
-        compiled: LayerTree = []
+        compiled: list = []
         parent_defaults = parent_defaults or {}
+        base_data_sources = self.raw_config.get("data_sources", {})
+
         for node in tree:
-            # Get defaults & merge with parent defaults
             node_defaults = node.get("defaults", {})
             node_defaults = _merge_dicts(
                 defaults=parent_defaults, override=node_defaults
             )
-            # Support partial overrides for data sources everywhere
-            # I.e. merge data_source overrides with top level data_sources
             node_defaults["data_source_overrides"] = _merge_dicts(
-                defaults=self.raw_config["data_sources"],
+                defaults=base_data_sources,
                 override=node_defaults.get("data_source_overrides", {}),
             )
             if "group" in node:
@@ -105,7 +110,6 @@ class ConfigCompiler:
                     name=node["group"],
                     children=self._compile_layer_tree(sub_tree, node_defaults),
                 )
-                # only append group if it has children
                 if len(compiled_group.children) > 0:
                     compiled.append(compiled_group)
             elif "vector_layer" in node:
@@ -114,19 +118,19 @@ class ConfigCompiler:
                 if compiled_layer:
                     compiled.append(compiled_layer)
             elif "embedded_group" in node:
-                compiled_embedded_group = EmbeddedLayerGroup(
-                    name=node["embedded_group"],
-                    source=self._resolve_relative_path(
-                        node["source"], relative_to=self.project_dir
-                    ),
+                compiled.append(
+                    EmbeddedLayerGroup(
+                        name=node["embedded_group"],
+                        source=self._resolve_relative_path(
+                            node["source"], relative_to=self.project_dir
+                        ),
+                    )
                 )
-                if compiled_embedded_group:
-                    compiled.append(compiled_embedded_group)
         return compiled
 
     def _compile_vector_layer(self, layer_config: dict) -> VectorLayer | None:
         layer_name: str | None = layer_config.get("vector_layer")
-        if layer_name is None:  # Do we want to fail here instead?
+        if layer_name is None:
             LOGGER.error("no layer name specified")
             return None
         style: str | None = layer_config.get("style")
@@ -160,9 +164,7 @@ class ConfigCompiler:
     ) -> Literal["exclude"] | Path | None:
         style_file = None
         if style_overrides and self.style_variant:
-            style_file = style_overrides.get(self.style_variant)
-            if not style_file:
-                style_file = style
+            style_file = style_overrides.get(self.style_variant) or style
         elif style:
             style_file = style
         if style_file is None or style_file == "exclude":
@@ -239,7 +241,7 @@ class ConfigCompiler:
         self, raw_properties: dict, entry_path: list[str] | None = None
     ) -> ProjectProperties:
         """Transform project properties dict to a flat list of ProjectEntries."""
-        compiled_properties: ProjectProperties = []
+        compiled_properties: list[ProjectEntry] = []
         entry_path = entry_path or []
         for key, value in raw_properties.items():
             # Store the path of each project entry. This means mapping the dict
@@ -275,19 +277,17 @@ class ConfigCompiler:
                 return value
 
     def _compile_layouts(self, raw_layouts: list[dict]) -> PrintLayouts:
-        compiled_layouts: PrintLayouts = []
-        for layout in raw_layouts:
-            compiled_layouts.append(
-                PrintLayout(
-                    layout_file=self._resolve_relative_path(layout["layout_file"]),
-                    atlas_coverage_layer_name=layout.get("atlas_coverage_layer", None),
-                )
+        return [
+            PrintLayout(
+                layout_file=self._resolve_relative_path(layout["layout_file"]),
+                atlas_coverage_layer_name=layout.get("atlas_coverage_layer"),
             )
-        return compiled_layouts
+            for layout in raw_layouts
+        ]
 
     def _resolve_relative_path(
         self, path: Path | str, relative_to: Path | None = None
     ) -> Path:
         """Resolve path, by default relative to the config dir."""
-        relative_to = relative_to or self.config_dir
-        return (relative_to / path).resolve()
+        base_dir = relative_to or self.config_dir
+        return (base_dir / path).resolve()

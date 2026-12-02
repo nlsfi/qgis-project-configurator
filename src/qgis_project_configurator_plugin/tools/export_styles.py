@@ -40,4 +40,4 @@ def export_styles() -> None:  # noqa: D103
     if export_styles_dialog.exec():
         project = get_qgis_project_instance()
         params = export_styles_dialog.get_params()
-        export_layer_styles(params.selected_layers, project=project)
+        export_layer_styles(project=project, layers=params.selected_layers)

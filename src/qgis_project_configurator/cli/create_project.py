@@ -17,14 +17,17 @@
 # along with QGIS Project Configurator.  If not, see <https://www.gnu.org/licenses/>.
 
 import argparse
+import json
 import logging
+from dataclasses import asdict
 from pathlib import Path
 from typing import Protocol
 
 from qgis.core import QgsProject
 
-from qgis_project_configurator.api import create_project, load_config, write_project
+from qgis_project_configurator.api import compile_config, create_project, write_project
 from qgis_project_configurator.cli.cli_utils import LoggingProcessingFeedback, run_qgis
+from qgis_project_configurator.models import CompiledConfig
 
 logging.basicConfig(
     level=logging.INFO,
@@ -97,24 +100,32 @@ def _str_or_path(value: str) -> str | Path:
     return value
 
 
-@run_qgis
 def _create_project(args: CreateProjectArgs) -> None:
+    compiled = compile_config(
+        config_path=args.config,
+        data_source=args.data_source,
+        style_variant=args.style_variant,
+        project_dir=args.project.parent,
+    )
+    if args.dry_run:
+        print(json.dumps(asdict(compiled), indent=2, default=str))  # noqa: T201
+        return
+
+    _build_and_write_project(compiled, args.project, store_metadata=args.store_metadata)
+
+
+@run_qgis
+def _build_and_write_project(
+    compiled: CompiledConfig,
+    project_path: Path,
+    *,
+    store_metadata: bool,
+) -> None:
     project = QgsProject()
-    project_path = args.project
-    config_path = args.config
-    data_source = args.data_source
-    style_variant = args.style_variant
-    dry_run = args.dry_run
     create_project(
         project=project,
-        config=load_config(config_path),
-        config_path=config_path,
-        data_source=data_source,
-        style_variant=style_variant,
-        target_project_path=project_path,
-        store_metadata=args.store_metadata,
-        dry_run=dry_run,
+        compiled_config=compiled,
         feedback=LoggingProcessingFeedback(),
+        store_metadata=store_metadata,
     )
-    if not dry_run:
-        write_project(project, project_path)
+    write_project(project, project_path)

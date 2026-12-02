@@ -85,6 +85,6 @@ def test_export_styles_success(
     mock_dialog_instance.get_params.assert_called_once()
 
     mock_export_layer_styles.assert_called_once_with(
-        ["layer_a", "layer_b"],
         project=mock_project,
+        layers=["layer_a", "layer_b"],
     )
