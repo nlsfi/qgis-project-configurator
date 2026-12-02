@@ -18,7 +18,7 @@
 
 from pathlib import Path
 from typing import TYPE_CHECKING
-from unittest.mock import MagicMock
+from unittest.mock import MagicMock, call
 
 import pytest
 from pytest_mock import MockerFixture
@@ -28,16 +28,16 @@ from qgis.PyQt.QtWidgets import QMessageBox
 from qgis_project_configurator_plugin.algorithms.create_project import (
     CreateProjectAlgorithm,
 )
+from qgis_project_configurator_plugin.tools.parameters import CreateProjectParams
 
 if TYPE_CHECKING:
     from qgis.gui import QgisInterface
-
 
 MODULE = "qgis_project_configurator_plugin.algorithms.create_project"
 
 
 @pytest.fixture
-def algorithm():
+def algorithm() -> CreateProjectAlgorithm:
     return CreateProjectAlgorithm()
 
 
@@ -61,61 +61,64 @@ def _patch_algorithm_params(
     )
 
 
-def test_algorithm_metadata(algorithm: CreateProjectAlgorithm):
-    assert algorithm.name() == "create-visualization-project"
-    assert algorithm.displayName() == "Create a visualization project"
-    assert algorithm.flags() == Qgis.ProcessingAlgorithmFlag.CanCancel
+class TestAlgorithmMetadataAndParameters:
+    def test_algorithm_metadata(self, algorithm: CreateProjectAlgorithm) -> None:
+        assert algorithm.name() == "create-visualization-project"
+        assert algorithm.displayName() == "Create a visualization project"
+        assert algorithm.flags() == Qgis.ProcessingAlgorithmFlag.CanCancel
 
-    new_instance = algorithm.createInstance()
-    assert isinstance(new_instance, CreateProjectAlgorithm)
+        new_instance = algorithm.createInstance()
+        assert isinstance(new_instance, CreateProjectAlgorithm)
 
+    def test_init_algorithm_registers_parameters(
+        self, algorithm: CreateProjectAlgorithm, mocker: MockerFixture
+    ) -> None:
+        mock_add_parameter = mocker.patch.object(
+            algorithm, "addParameter", return_value=True
+        )
+        algorithm.initAlgorithm()
 
-def test_init_algorithm_registers_parameters(
-    algorithm: CreateProjectAlgorithm, mocker: MockerFixture
-):
-    mock_add_parameter = mocker.patch.object(
-        algorithm, "addParameter", return_value=True
-    )
-    algorithm.initAlgorithm()
+        assert mock_add_parameter.call_count == 3
 
-    assert mock_add_parameter.call_count == 3
+    def test_get_params_with_predefined_data_source(
+        self, algorithm: CreateProjectAlgorithm, mocker: MockerFixture
+    ) -> None:
+        _patch_algorithm_params(algorithm, mocker)
 
+        params = algorithm._get_params({}, MagicMock())
 
-def test_get_params_with_predefined_data_source(
-    algorithm: CreateProjectAlgorithm, mocker: MockerFixture
-) -> None:
-    _patch_algorithm_params(algorithm, mocker)
+        assert params == CreateProjectParams(
+            config_path=Path("/path/to/config.yaml"),
+            style_variant="selected_style_variant",
+            data_source="selected_data_source",
+        )
 
-    params = algorithm._get_params({}, MagicMock())
+    def test_get_params_with_custom_gpkg_path(
+        self,
+        algorithm: CreateProjectAlgorithm,
+        mocker: MockerFixture,
+        tmp_path: Path,
+    ) -> None:
+        gpkg_path = tmp_path / "custom.gpkg"
+        gpkg_path.touch()
+        _patch_algorithm_params(algorithm, mocker, data_source=str(gpkg_path))
 
-    assert params.config_path == Path("/path/to/config.yaml")
-    assert params.style_variant == "selected_style_variant"
-    assert params.data_source == "selected_data_source"
+        params = algorithm._get_params({}, MagicMock())
 
-
-def test_get_params_with_custom_gpkg_path(
-    algorithm: CreateProjectAlgorithm,
-    mocker: MockerFixture,
-    tmp_path: Path,
-) -> None:
-    gpkg_path = tmp_path / "custom.gpkg"
-    gpkg_path.touch()
-    _patch_algorithm_params(algorithm, mocker, data_source=str(gpkg_path))
-
-    params = algorithm._get_params({}, MagicMock())
-
-    assert params.config_path == Path("/path/to/config.yaml")
-    assert params.style_variant == "selected_style_variant"
-    assert params.data_source == gpkg_path
-    assert isinstance(params.data_source, Path)
+        assert params == CreateProjectParams(
+            config_path=Path("/path/to/config.yaml"),
+            style_variant="selected_style_variant",
+            data_source=gpkg_path,
+        )
+        assert isinstance(params.data_source, Path)
 
 
 class TestProjectPreparation:
-    def test_prepare_project_returns_instance_if_qgis_project_already_empty(
+    def test_returns_instance_if_qgis_project_already_empty(
         self, algorithm: CreateProjectAlgorithm, mocker: MockerFixture
-    ):
+    ) -> None:
         mock_project = MagicMock()
-        mock_project.mapLayers.return_value = {}  # Empty layers dict
+        mock_project.mapLayers.return_value = {}
         mocker.patch(
             f"{MODULE}.get_qgis_project_instance",
             return_value=mock_project,
@@ -125,11 +128,11 @@ class TestProjectPreparation:
 
         assert result == mock_project
 
-    def test_prepare_project_returns_false_if_qgis_project_not_empty_and_user_cancels(
+    def test_returns_false_if_project_not_empty_and_user_cancels(
         self, algorithm: CreateProjectAlgorithm, mocker: MockerFixture
-    ):
+    ) -> None:
         mock_project = MagicMock()
-        mock_project.mapLayers.return_value = {"layer1": "dummy_layer"}  # Not empty
+        mock_project.mapLayers.return_value = {"layer1": "dummy_layer"}
         mocker.patch(
             f"{MODULE}.get_qgis_project_instance",
             return_value=mock_project,
@@ -143,12 +146,12 @@ class TestProjectPreparation:
 
         assert result is False
 
-    def test_prepare_project_returns_project_instance_if_qgis_project_not_empty_and_user_closes_project(
+    def test_returns_project_instance_if_project_not_empty_and_user_closes_project(
         self,
         algorithm: CreateProjectAlgorithm,
         mocker: MockerFixture,
         qgis_iface: "QgisInterface",
-    ):
+    ) -> None:
         mock_project = MagicMock()
         mock_project.mapLayers.return_value = {"layer1": "dummy_layer"}
         mocker.patch(
@@ -170,16 +173,44 @@ class TestProjectPreparation:
 
 
 class TestPrepareAlgorithm:
-    def test_prepare_algorithm_raises_if_feedback_none(
-        self, algorithm: CreateProjectAlgorithm
-    ):
+    @pytest.fixture
+    def default_params(self) -> CreateProjectParams:
+        return CreateProjectParams(
+            config_path=Path("/fake/config.yaml"),
+            style_variant="style",
+            data_source="db",
+        )
+
+    def test_raises_if_feedback_none(self, algorithm: CreateProjectAlgorithm) -> None:
         with pytest.raises(RuntimeError, match="Cannot access feedback"):
             algorithm.prepareAlgorithm({}, MagicMock(), feedback=None)
 
-    def test_prepare_algorithm_cancelled_if_project_check_cancelled(
-        self, algorithm: CreateProjectAlgorithm, mocker: MockerFixture
-    ):
+    def test_compilation_error_aborts_before_closing_project(
+        self,
+        algorithm: CreateProjectAlgorithm,
+        default_params: CreateProjectParams,
+        mocker: MockerFixture,
+    ) -> None:
+        mocker.patch.object(algorithm, "_get_params", return_value=default_params)
+        mocker.patch(f"{MODULE}.compile_config", side_effect=ValueError("Invalid YAML"))
+        mock_check_project = mocker.patch.object(
+            algorithm, "_check_for_empty_project_or_create_new"
+        )
+
+        with pytest.raises(ValueError, match="Invalid YAML"):
+            algorithm.prepareAlgorithm({}, MagicMock(), MagicMock())
+
+        mock_check_project.assert_not_called()
+
+    def test_cancelled_if_project_check_cancelled(
+        self,
+        algorithm: CreateProjectAlgorithm,
+        default_params: CreateProjectParams,
+        mocker: MockerFixture,
+    ) -> None:
         mock_feedback = MagicMock()
+        mocker.patch.object(algorithm, "_get_params", return_value=default_params)
+        mocker.patch(f"{MODULE}.compile_config")
         mocker.patch.object(
             algorithm, "_check_for_empty_project_or_create_new", return_value=False
         )
@@ -189,95 +220,88 @@ class TestPrepareAlgorithm:
         assert result is False
         mock_feedback.pushWarning.assert_called_once_with("Cancelling.")
 
-    def test_prepare_algorithm_raises_if_no_map_canvas(
+    def test_raises_if_no_map_canvas(
         self,
         algorithm: CreateProjectAlgorithm,
+        default_params: CreateProjectParams,
         mocker: MockerFixture,
         qgis_iface: "QgisInterface",
-    ):
-        mock_feedback = MagicMock()
-        mock_project = MagicMock()
-
+    ) -> None:
+        mocker.patch.object(algorithm, "_get_params", return_value=default_params)
+        mocker.patch(f"{MODULE}.compile_config")
         mocker.patch.object(
             algorithm,
             "_check_for_empty_project_or_create_new",
-            return_value=mock_project,
+            return_value=MagicMock(),
         )
-        mocker.patch.object(algorithm, "_get_params")
-        mocker.patch(f"{MODULE}.load_config")
         mocker.patch.object(qgis_iface, "mapCanvas", return_value=None)
 
         with pytest.raises(RuntimeError, match="Cannot access map canvas"):
-            algorithm.prepareAlgorithm({}, MagicMock(), mock_feedback)
+            algorithm.prepareAlgorithm({}, MagicMock(), MagicMock())
 
-    def test_prepare_algorithm_success(
+    def test_success_compiles_and_creates_project(
         self,
         algorithm: CreateProjectAlgorithm,
+        default_params: CreateProjectParams,
         mocker: MockerFixture,
         qgis_iface: "QgisInterface",
-    ):
+    ) -> None:
         mock_feedback = MagicMock()
         mock_context = MagicMock()
         mock_project = MagicMock()
         mock_canvas = MagicMock()
-        mock_config = MagicMock()
+        mock_compiled = MagicMock()
 
+        mocker.patch.object(algorithm, "_get_params", return_value=default_params)
+        mock_compile = mocker.patch(
+            f"{MODULE}.compile_config", return_value=mock_compiled
+        )
         mocker.patch.object(
             algorithm,
             "_check_for_empty_project_or_create_new",
             return_value=mock_project,
         )
-        mock_params = MagicMock(
-            config_path=Path("/fake/config.yaml"),
-            style_variant="style",
-            data_source="db",
-        )
-        mocker.patch.object(algorithm, "_get_params", return_value=mock_params)
-        mocker.patch(f"{MODULE}.load_config", return_value=mock_config)
         mocker.patch.object(qgis_iface, "mapCanvas", return_value=mock_canvas)
         mock_lib_create = mocker.patch(f"{MODULE}.lib_create_project")
 
         result = algorithm.prepareAlgorithm({}, mock_context, mock_feedback)
 
         assert result is True
-        assert mock_canvas.freeze.call_count == 2
-        mock_canvas.freeze.assert_any_call(True)
-        mock_canvas.freeze.assert_any_call(False)
-        mock_lib_create.assert_called_once_with(
-            project=mock_project,
-            config=mock_config,
+        mock_compile.assert_called_once_with(
+            config_path=Path("/fake/config.yaml"),
             data_source="db",
             style_variant="style",
-            config_path=Path("/fake/config.yaml"),
-            target_project_path=Path("placeholder"),
-            store_metadata=True,
+        )
+        assert mock_canvas.freeze.call_args_list == [call(True), call(False)]
+        mock_lib_create.assert_called_once_with(
+            project=mock_project,
+            compiled_config=mock_compiled,
             feedback=mock_feedback,
+            store_metadata=True,
         )
 
-    def test_prepare_algorithm_unfreezes_on_exception(
+    def test_unfreezes_canvas_on_exception(
         self,
         algorithm: CreateProjectAlgorithm,
+        default_params: CreateProjectParams,
         mocker: MockerFixture,
         qgis_iface: "QgisInterface",
-    ):
-        mock_feedback = MagicMock()
-        mock_project = MagicMock()
+    ) -> None:
         mock_canvas = MagicMock()
 
+        mocker.patch.object(algorithm, "_get_params", return_value=default_params)
+        mocker.patch(f"{MODULE}.compile_config")
         mocker.patch.object(
             algorithm,
             "_check_for_empty_project_or_create_new",
-            return_value=mock_project,
+            return_value=MagicMock(),
         )
-        mocker.patch.object(algorithm, "_get_params")
-        mocker.patch(f"{MODULE}.load_config")
         mocker.patch.object(qgis_iface, "mapCanvas", return_value=mock_canvas)
-
         mocker.patch(
             f"{MODULE}.lib_create_project", side_effect=ValueError("Test crash")
         )
 
         with pytest.raises(ValueError, match="Test crash"):
-            algorithm.prepareAlgorithm({}, MagicMock(), mock_feedback)
+            algorithm.prepareAlgorithm({}, MagicMock(), MagicMock())
 
-        mock_canvas.freeze.assert_any_call(False)
+        assert mock_canvas.freeze.call_args_list == [call(True), call(False)]

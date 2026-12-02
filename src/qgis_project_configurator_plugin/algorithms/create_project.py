@@ -31,8 +31,8 @@ from qgis.core import (
 from qgis.PyQt.QtWidgets import QMessageBox, QWidget
 from qgis.utils import iface as utils_iface
 
+from qgis_project_configurator.api import compile_config
 from qgis_project_configurator.api import create_project as lib_create_project
-from qgis_project_configurator.api import load_config
 from qgis_project_configurator_plugin.tools.parameters import CreateProjectParams
 from qgis_project_configurator_plugin.ui.create_project_dialog import (
     CreateProjectDialog,
@@ -127,7 +127,7 @@ class CreateProjectAlgorithm(QgsProcessingAlgorithm):
     ) -> bool:
         """Prepare stage of the processing algorithm.
 
-        This runs in the main tread.
+        This runs in the main thread.
         Misuse the method to run the whole algorithm in the prepare stage. This
         is done because of:
           a. Postgresql layers can't be created in the background thread
@@ -141,30 +141,31 @@ class CreateProjectAlgorithm(QgsProcessingAlgorithm):
         if feedback is None:
             msg = "Cannot access feedback"
             raise RuntimeError(msg)
-        project = self._check_for_empty_project_or_create_new()
-        if project is False:
-            if feedback is not None:
-                feedback.pushWarning("Cancelling.")
-            return False
 
         params = self._get_params(parameters, context)
-        config = load_config(params.config_path)
+        compiled_config = compile_config(
+            config_path=params.config_path,
+            data_source=params.data_source,
+            style_variant=params.style_variant,
+        )
+
+        project = self._check_for_empty_project_or_create_new()
+        if project is False:
+            feedback.pushWarning("Cancelling.")
+            return False
 
         map_canvas = iface.mapCanvas()
         if map_canvas is None:
             msg = "Cannot access map canvas"
             raise RuntimeError(msg)
+
         map_canvas.freeze(True)  # noqa: FBT003
         try:
             lib_create_project(
                 project=project,
-                config=config,
-                data_source=params.data_source,
-                style_variant=params.style_variant,
-                config_path=params.config_path,
-                target_project_path=Path("placeholder"),  # TODO: path not needed here
-                store_metadata=True,
+                compiled_config=compiled_config,
                 feedback=feedback,
+                store_metadata=True,
             )
         finally:
             map_canvas.freeze(False)  # noqa: FBT003

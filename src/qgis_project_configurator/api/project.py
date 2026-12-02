@@ -16,9 +16,7 @@
 # You should have received a copy of the GNU General Public License
 # along with QGIS Project Configurator.  If not, see <https://www.gnu.org/licenses/>.
 
-import json
 import logging
-from dataclasses import asdict
 from pathlib import Path
 
 from qgis.core import QgsProcessingFeedback, QgsProject
@@ -27,37 +25,43 @@ from qgis_project_configurator.config_compiler import ConfigCompiler
 from qgis_project_configurator.layer_manager import LayerManager
 from qgis_project_configurator.layout_manager import LayoutManager
 from qgis_project_configurator.map_theme_manager import MapThemeManager
+from qgis_project_configurator.models import CompiledConfig
 from qgis_project_configurator.project_manager import ProjectManager
 from qgis_project_configurator.runtime_profiler import profiler
+from qgis_project_configurator.yaml_loader import load_config
 
 LOGGER = logging.getLogger(__name__)
 
 
-def create_project(  # noqa: PLR0913, PLR0917
-    project: QgsProject,
-    config: dict,
-    data_source: str | Path,
-    style_variant: str,
+def compile_config(
     config_path: Path,
-    target_project_path: Path,
+    data_source: str | Path,
+    style_variant: str | None = None,
+    *,
+    project_dir: Path | None = None,
+) -> CompiledConfig:
+    """Load and compile a YAML project configuration."""
+    raw_config = load_config(config_path)
+    # TODO: add explicit config parsing / validation step
+    return ConfigCompiler(
+        raw_config=raw_config,
+        config_path=config_path,
+        data_source=data_source,
+        style_variant=style_variant,
+        project_dir=project_dir,
+    ).compile()
+
+
+def create_project(
+    project: QgsProject,
+    compiled_config: CompiledConfig,
     feedback: QgsProcessingFeedback,
     *,
     store_metadata: bool = False,
-    dry_run: bool = False,
 ) -> None:
-    """Create a QGIS project from configuration."""
+    """Populate a QGIS project from a compiled configuration."""
     profiler.clear()
 
-    compiled_config = ConfigCompiler(
-        raw_config=config,
-        config_dir=config_path.parent,
-        data_source=data_source,
-        project_dir=target_project_path.parent,
-        style_variant=style_variant,
-    ).compile()
-    if dry_run:
-        print(json.dumps(asdict(compiled_config), indent=2, default=str))  # noqa: T201
-        return
     layer_manager = LayerManager(
         project=project,
         config=compiled_config,
@@ -69,10 +73,7 @@ def create_project(  # noqa: PLR0913, PLR0917
     )
     project_manager = ProjectManager(
         project=project,
-        project_properties=compiled_config.project_properties,
-        config_path=config_path,
-        data_source=data_source,
-        style_variant=style_variant,
+        compiled_config=compiled_config,
     )
     layer_manager.load_layers(feedback)
     layout_manager.load_layouts(feedback)

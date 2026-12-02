@@ -23,52 +23,54 @@ import pytest
 from pytest_mock import MockerFixture
 
 from qgis_project_configurator.api import export_layer_styles
+from qgis_project_configurator.models import ProjectCreationContext
 
 MODULE = "qgis_project_configurator.api.styles"
 
 
-def test_export_layer_styles(mocker: MockerFixture) -> None:
-    mock_read_entry = mocker.patch(f"{MODULE}.read_project_entry")
+def test_export_layer_styles_compiles_from_context_and_exports(
+    mocker: MockerFixture,
+) -> None:
+    context = ProjectCreationContext(
+        config_path=Path("/path/to/config.yaml"),
+        data_source="db",
+        style_variant="public",
+    )
+    mock_read_context = mocker.patch(
+        f"{MODULE}.read_creation_context", return_value=context
+    )
+    mock_compile = mocker.patch(f"{MODULE}.compile_config")
     mock_exporter_cls = mocker.patch(f"{MODULE}.StyleExporter")
-
-    mocker.patch(f"{MODULE}.ConfigCompiler")
-    mocker.patch(f"{MODULE}.load_config")
-
-    mock_read_entry.side_effect = [
-        Path("/path/to/config.yaml"),
-        "default",
-        "fake_source.gpkg",
-    ]
 
     mock_project = MagicMock()
     mock_layers = [MagicMock()]
 
-    export_layer_styles(layers=mock_layers, project=mock_project)
+    export_layer_styles(project=mock_project, layers=mock_layers)
 
-    mock_exporter_instance = mock_exporter_cls.return_value
-    mock_exporter_instance.export_layer_styles.assert_called_once_with(
+    mock_read_context.assert_called_once_with(mock_project)
+    mock_compile.assert_called_once_with(
+        config_path=Path("/path/to/config.yaml"),
+        data_source="db",
+        style_variant="public",
+    )
+    mock_exporter_cls.assert_called_once_with(
+        project=mock_project,
+        config=mock_compile.return_value,
+    )
+    mock_exporter_cls.return_value.export_layer_styles.assert_called_once_with(
         layers=mock_layers
     )
 
 
-@pytest.mark.parametrize(
-    "mocked_project_reads",
-    [
-        ["/invalid/path/as/string.yaml", "default", "gpkg"],
-        [Path("/path/to/config.yaml"), 123, "gpkg"],
-        [Path("/path/to/config.yaml"), "default", ["invalid_data_source_as_list"]],
-    ],
-    ids=["invalid_path_type", "invalid_default_type", "invalid_source_type"],
-)
-def test_export_layer_styles_does_not_export_with_wrong_params(
+@pytest.mark.parametrize("error_cls", [ValueError, FileNotFoundError])
+def test_export_layer_styles_propagates_metadata_errors(
     mocker: MockerFixture,
-    mocked_project_reads: list,
+    error_cls: type[Exception],
 ) -> None:
-    mock_read_entry = mocker.patch(f"{MODULE}.read_project_entry")
+    mocker.patch(f"{MODULE}.read_creation_context", side_effect=error_cls("bad meta"))
     mock_exporter_cls = mocker.patch(f"{MODULE}.StyleExporter")
 
-    mock_read_entry.side_effect = mocked_project_reads
-
-    export_layer_styles(layers=[], project=MagicMock())
+    with pytest.raises(error_cls):
+        export_layer_styles(project=MagicMock(), layers=[])
 
     mock_exporter_cls.assert_not_called()

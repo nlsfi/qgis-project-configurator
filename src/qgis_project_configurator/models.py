@@ -123,6 +123,15 @@ Metadata = Mapping[str, Any]
 
 
 @dataclass(frozen=True)
+class ProjectCreationContext:
+    """Inputs used to compile the configuration."""
+
+    config_path: Path
+    data_source: str | Path
+    style_variant: str | None
+
+
+@dataclass(frozen=True)
 class CompiledConfig:
     """Represent the complete compiled configuration for a QGIS project."""
 
@@ -130,6 +139,7 @@ class CompiledConfig:
     project_properties: ProjectProperties
     layouts: PrintLayouts
     metadata: Metadata
+    context: ProjectCreationContext
 
     def count_map_layers(self) -> int:
         """Count the total number of layers and embedded groups in the layer tree."""
