@@ -17,20 +17,26 @@
 # along with QGIS Project Configurator.  If not, see <https://www.gnu.org/licenses/>.
 
 import logging
+import typing
 
 import qgis_plugin_tools
 from qgis.core import QgsApplication
 from qgis.processing import execAlgorithmDialog
 from qgis.PyQt.QtGui import QIcon
 from qgis.PyQt.QtWidgets import QAction, QMainWindow
+from qgis.utils import iface as utils_iface
 from qgis_plugin_tools.tools import custom_logging
 from qgis_plugin_tools.tools.decorations import log_if_fails
 
 import qgis_project_configurator_plugin
-from qgis_project_configurator.qgis_utils import iface
 from qgis_project_configurator_plugin import env
 from qgis_project_configurator_plugin.processing import ProjectManagerProcessingProvider
 from qgis_project_configurator_plugin.tools.export_styles import export_styles
+
+if typing.TYPE_CHECKING:
+    from qgis.gui import QgisInterface
+
+iface = typing.cast("QgisInterface", utils_iface)
 
 LOGGER = logging.getLogger(__name__)
 

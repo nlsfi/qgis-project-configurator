@@ -20,12 +20,6 @@ import typing
 from pathlib import Path
 
 from qgis.core import QgsMapLayer, QgsProject
-from qgis.utils import iface as utils_iface
-
-if typing.TYPE_CHECKING:
-    from qgis.gui import QgisInterface
-
-iface = typing.cast("QgisInterface", utils_iface)
 
 
 def read_project_entry(
@@ -59,12 +53,3 @@ def save_style(layer: QgsMapLayer, style_path: Path) -> bool:
         typing.cast("QgsMapLayer.StyleCategory", categories),
     )
     return style_saved
-
-
-def get_qgis_project_instance() -> QgsProject:
-    """Safely retrieve the QGIS project singleton."""
-    project = QgsProject.instance()
-    if project is None:
-        msg = "Cannot access QGIS project instance"
-        raise RuntimeError(msg)
-    return project

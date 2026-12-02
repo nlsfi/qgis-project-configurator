@@ -19,12 +19,9 @@
 from pathlib import Path
 from unittest.mock import MagicMock
 
-import pytest
-from pytest_mock import MockerFixture
 from qgis.core import QgsMapLayer
 
 from qgis_project_configurator.qgis_utils import (
-    get_qgis_project_instance,
     read_project_entry,
     save_style,
 )
@@ -81,25 +78,3 @@ class TestSaveStyle:
         mock_layer.saveNamedStyle.assert_called_once_with(
             str(style_file), expected_categories
         )
-
-
-class TestGetQgisProjectInstance:
-    def test_returns_project_if_available(self, mocker: MockerFixture):
-        mock_project = MagicMock()
-        mocker.patch(
-            f"{MODULE}.QgsProject.instance",
-            return_value=mock_project,
-        )
-
-        result = get_qgis_project_instance()
-
-        assert result == mock_project
-
-    def test_raises_runtime_error_if_none(self, mocker: MockerFixture):
-        mocker.patch(
-            f"{MODULE}.QgsProject.instance",
-            return_value=None,
-        )
-
-        with pytest.raises(RuntimeError, match="Cannot access QGIS project instance"):
-            get_qgis_project_instance()

@@ -45,10 +45,7 @@ def create_project(  # noqa: PLR0913, PLR0917
     store_metadata: bool = False,
     dry_run: bool = False,
 ) -> None:
-    """Create a QGIS project from configuration.
-
-    To be used both in plugin and library code.
-    """
+    """Create a QGIS project from configuration."""
     profiler.clear()
 
     compiled_config = ConfigCompiler(

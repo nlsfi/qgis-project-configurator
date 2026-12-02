@@ -21,9 +21,10 @@ import logging
 from pathlib import Path
 from typing import Protocol
 
+from qgis.core import QgsProject
+
 from qgis_project_configurator.api import create_project, load_config, write_project
 from qgis_project_configurator.cli.cli_utils import LoggingProcessingFeedback, run_qgis
-from qgis_project_configurator.qgis_utils import get_qgis_project_instance
 
 logging.basicConfig(
     level=logging.INFO,
@@ -98,7 +99,7 @@ def _str_or_path(value: str) -> str | Path:
 
 @run_qgis
 def _create_project(args: CreateProjectArgs) -> None:
-    project = get_qgis_project_instance()
+    project = QgsProject()
     project_path = args.project
     config_path = args.config
     data_source = args.data_source

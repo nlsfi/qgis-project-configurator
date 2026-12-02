@@ -17,14 +17,20 @@
 # along with QGIS Project Configurator.  If not, see <https://www.gnu.org/licenses/>.
 
 import logging
+import typing
 from importlib import resources
 
 from qgis.PyQt import uic
 from qgis.PyQt.QtWidgets import QDialog, QDialogButtonBox, QListWidget, QWidget
+from qgis.utils import iface as utils_iface
 from qgis_plugin_tools.tools.resources import plugin_name
 
-from qgis_project_configurator.qgis_utils import iface
 from qgis_project_configurator_plugin.tools.parameters import ExportStylesParams
+
+if typing.TYPE_CHECKING:
+    from qgis.gui import QgisInterface
+
+iface = typing.cast("QgisInterface", utils_iface)
 
 ui_path = resources.files(__package__) / "export_styles_dialog.ui"
 ExportStylesDialogBase, _ = uic.loadUiType(ui_path)
