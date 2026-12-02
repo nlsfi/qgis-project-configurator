@@ -21,35 +21,14 @@ from pathlib import Path
 
 from qgis.core import QgsProcessingFeedback, QgsProject
 
-from qgis_project_configurator.config_compiler import ConfigCompiler
 from qgis_project_configurator.layer_manager import LayerManager
 from qgis_project_configurator.layout_manager import LayoutManager
 from qgis_project_configurator.map_theme_manager import MapThemeManager
 from qgis_project_configurator.models import CompiledConfig
 from qgis_project_configurator.project_manager import ProjectManager
 from qgis_project_configurator.runtime_profiler import profiler
-from qgis_project_configurator.yaml_loader import load_config
 
 LOGGER = logging.getLogger(__name__)
-
-
-def compile_config(
-    config_path: Path,
-    data_source: str | Path,
-    style_variant: str | None = None,
-    *,
-    project_dir: Path | None = None,
-) -> CompiledConfig:
-    """Load and compile a YAML project configuration."""
-    raw_config = load_config(config_path)
-    # TODO: add explicit config parsing / validation step
-    return ConfigCompiler(
-        raw_config=raw_config,
-        config_path=config_path,
-        data_source=data_source,
-        style_variant=style_variant,
-        project_dir=project_dir,
-    ).compile()
 
 
 def create_project(

@@ -21,7 +21,7 @@ from collections.abc import Sequence
 
 from qgis.core import QgsMapLayer, QgsProject
 
-from qgis_project_configurator.api.project import compile_config
+from qgis_project_configurator.api.config import compile_config
 from qgis_project_configurator.project_manager import read_creation_context
 from qgis_project_configurator.style_exporter import StyleExporter
 

@@ -16,8 +16,8 @@
 # You should have received a copy of the GNU General Public License
 # along with QGIS Project Configurator.  If not, see <https://www.gnu.org/licenses/>.
 
+from qgis_project_configurator.api.config import compile_config
 from qgis_project_configurator.api.project import (
-    compile_config,
     create_project,
     write_project,
 )
