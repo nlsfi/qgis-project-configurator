@@ -29,16 +29,20 @@ from qgis.core import (
     QgsProject,
 )
 from qgis.PyQt.QtWidgets import QMessageBox, QWidget
+from qgis.utils import iface as utils_iface
 
-from qgis_project_configurator.api import (
-    create_project as lib_create_project,
-)
+from qgis_project_configurator.api import create_project as lib_create_project
 from qgis_project_configurator.api import load_config
-from qgis_project_configurator.qgis_utils import get_qgis_project_instance, iface
 from qgis_project_configurator_plugin.tools.parameters import CreateProjectParams
 from qgis_project_configurator_plugin.ui.create_project_dialog import (
     CreateProjectDialog,
 )
+from qgis_project_configurator_plugin.utils import get_qgis_project_instance
+
+if typing.TYPE_CHECKING:
+    from qgis.gui import QgisInterface
+
+iface = typing.cast("QgisInterface", utils_iface)
 
 
 class CreateProjectAlgorithm(QgsProcessingAlgorithm):

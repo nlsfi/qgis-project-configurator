@@ -118,10 +118,16 @@ class CreateTemplateMapConfig(QgsProcessingAlgorithm):
             ConfigStyle.COMPACT_LAYERS if use_compact else ConfigStyle.DEFAULT
         )
 
+        project = context.project()
+        if project is None:
+            msg = "Cannot get qgis project from processing context."
+            raise RuntimeError(msg)
+
         create_configuration_template(
             self.output_path,
             output_style_folder,
             feedback,
+            project,
             config_style,
         )
 

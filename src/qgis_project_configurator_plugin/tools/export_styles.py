@@ -16,9 +16,18 @@
 # You should have received a copy of the GNU General Public License
 # along with QGIS Project Configurator.  If not, see <https://www.gnu.org/licenses/>.
 
+import typing
+
+from qgis.utils import iface as utils_iface
+
 from qgis_project_configurator.api import export_layer_styles
-from qgis_project_configurator.qgis_utils import get_qgis_project_instance, iface
 from qgis_project_configurator_plugin.ui.export_styles_dialog import ExportStylesDialog
+from qgis_project_configurator_plugin.utils import get_qgis_project_instance
+
+if typing.TYPE_CHECKING:
+    from qgis.gui import QgisInterface
+
+iface = typing.cast("QgisInterface", utils_iface)
 
 
 def export_styles() -> None:  # noqa: D103

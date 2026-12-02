@@ -19,12 +19,13 @@ import argparse
 from pathlib import Path
 from typing import Protocol
 
+from qgis.core import QgsProject
+
 from qgis_project_configurator.api import (
     ConfigStyle,
     create_configuration_template,
 )
 from qgis_project_configurator.cli.cli_utils import LoggingProcessingFeedback, run_qgis
-from qgis_project_configurator.qgis_utils import get_qgis_project_instance
 
 
 class CreateTemplateArgs(Protocol):
@@ -68,8 +69,8 @@ def setup_parser(subparsers: argparse._SubParsersAction) -> None:
 
 @run_qgis
 def _create_template(args: CreateTemplateArgs) -> None:
-    project_instance = get_qgis_project_instance()
-    success = project_instance.read(str(args.project))
+    project = QgsProject()
+    success = project.read(str(args.project))
     if not success:
         msg = "Could not read QGIS project"
         raise RuntimeError(msg)
@@ -81,5 +82,5 @@ def _create_template(args: CreateTemplateArgs) -> None:
         style_folder=style_directory,
         feedback=LoggingProcessingFeedback(),
         config_style=config_style,
-        project=project_instance,
+        project=project,
     )

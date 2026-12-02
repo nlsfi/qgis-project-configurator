@@ -30,7 +30,7 @@ from qgis.core import (
 )
 
 from qgis_project_configurator.models import ConfigStyle
-from qgis_project_configurator.qgis_utils import get_qgis_project_instance, save_style
+from qgis_project_configurator.qgis_utils import save_style
 
 
 @dataclass
@@ -106,7 +106,7 @@ def _layer_node_to_config(
     return {
         "vector_layer": layer.name(),
         "style": formatted_style_path,
-        "table": uri.table(),
+        "table": uri.table() or layer.name(),
     }
 
 
@@ -133,11 +133,10 @@ def create_configuration_template(
     output_file: Path,
     style_folder: Path | None,
     feedback: QgsProcessingFeedback,
+    project: QgsProject,
     config_style: ConfigStyle = ConfigStyle.DEFAULT,
-    project: QgsProject | None = None,
 ) -> dict:
     """Create a config template."""
-    project = project or get_qgis_project_instance()
     layer_tree = project.layerTreeRoot()
     if layer_tree is None:
         msg = "Cannot create configuration template: Cannot access layer tree."
