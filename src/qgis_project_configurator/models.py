@@ -25,6 +25,9 @@ from typing import TYPE_CHECKING, Any
 if TYPE_CHECKING:
     from qgis.core import QgsMapLayer
 
+METADATA_SCOPE = "qgis_project_configurator"
+LAYER_STYLE_FILE_PROPERTY = f"{METADATA_SCOPE}/style_file"
+
 
 @dataclass(frozen=True)
 class PostgisSource:

@@ -23,13 +23,13 @@ from pathlib import Path
 from qgis.core import QgsCoordinateReferenceSystem, QgsProject
 
 from qgis_project_configurator.models import (
+    METADATA_SCOPE,
     CompiledConfig,
     ProjectCreationContext,
     ProjectEntry,
 )
 
 LOGGER = logging.getLogger(__name__)
-METADATA_SCOPE = "qgis_project_configurator"
 
 
 def read_creation_context(project: QgsProject) -> ProjectCreationContext:
