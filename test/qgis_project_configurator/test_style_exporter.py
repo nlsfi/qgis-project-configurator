@@ -21,44 +21,9 @@ from unittest.mock import MagicMock
 
 from qgis.core import QgsMapLayer
 
-from qgis_project_configurator.qgis_utils import (
-    read_project_entry,
-    save_style,
-)
+from qgis_project_configurator.style_exporter import save_style
 
-MODULE = "qgis_project_configurator.qgis_utils"
-
-
-class TestReadProjectEntry:
-    def test_returns_default_if_type_conversion_fails(self):
-        mock_project = MagicMock()
-        mock_project.readEntry.return_value = ("some_value", False)
-
-        result = read_project_entry(
-            mock_project, "my_scope", "my_key", default_value="fallback"
-        )
-
-        assert result == "fallback"
-        mock_project.readEntry.assert_called_once_with("my_scope", "my_key", "fallback")
-
-    def test_returns_resolved_path_if_value_is_existing_file(self, tmp_path: Path):
-        temp_file = tmp_path / "test_config.yaml"
-        temp_file.touch()
-        mock_project = MagicMock()
-        mock_project.readEntry.return_value = (str(temp_file), True)
-
-        result = read_project_entry(mock_project, "my_scope", "my_key")
-
-        assert isinstance(result, Path)
-        assert result == temp_file.resolve()
-
-    def test_returns_string_if_value_is_not_an_existing_file(self):
-        mock_project = MagicMock()
-        mock_project.readEntry.return_value = ("a_normal_string", True)
-
-        result = read_project_entry(mock_project, "my_scope", "my_key")
-
-        assert result == "a_normal_string"
+MODULE = "qgis_project_configurator.style_exporter"
 
 
 class TestSaveStyle:

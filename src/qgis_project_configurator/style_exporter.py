@@ -17,6 +17,7 @@
 # along with QGIS Project Configurator.  If not, see <https://www.gnu.org/licenses/>.
 
 import logging
+import typing
 from collections.abc import Sequence
 from pathlib import Path
 
@@ -31,9 +32,20 @@ from qgis_project_configurator.models import (
     LayerTreeNode,
     VectorLayer,
 )
-from qgis_project_configurator.qgis_utils import save_style
 
 LOGGER = logging.getLogger(__name__)
+
+
+def save_style(layer: QgsMapLayer, style_path: Path) -> bool:
+    """Save layer style to file."""
+    categories = (
+        QgsMapLayer.StyleCategory.Symbology | QgsMapLayer.StyleCategory.Labeling
+    )
+    _msg, style_saved = layer.saveNamedStyle(
+        str(style_path),
+        typing.cast("QgsMapLayer.StyleCategory", categories),
+    )
+    return style_saved
 
 
 class StyleExporter:

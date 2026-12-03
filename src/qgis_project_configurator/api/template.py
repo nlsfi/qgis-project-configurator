@@ -30,7 +30,7 @@ from qgis.core import (
 )
 
 from qgis_project_configurator.models import ConfigStyle
-from qgis_project_configurator.qgis_utils import save_style
+from qgis_project_configurator.style_exporter import save_style
 
 
 @dataclass
