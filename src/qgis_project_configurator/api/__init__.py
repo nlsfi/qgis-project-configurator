@@ -21,9 +21,9 @@ from qgis_project_configurator.api.project import (
     create_project,
     write_project,
 )
-from qgis_project_configurator.api.styles import export_layer_styles
 from qgis_project_configurator.api.template import create_configuration_template
 from qgis_project_configurator.models import ConfigStyle
+from qgis_project_configurator.style_exporter import export_layer_styles
 from qgis_project_configurator.yaml_loader import load_config
 
 __all__ = [

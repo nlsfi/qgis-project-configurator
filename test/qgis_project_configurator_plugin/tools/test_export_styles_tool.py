@@ -21,6 +21,8 @@ from unittest.mock import MagicMock
 
 import pytest
 from pytest_mock import MockerFixture
+from qgis.core import QgsVectorLayer
+from qgis.PyQt.QtWidgets import QDialog
 
 from qgis_project_configurator_plugin.tools.export_styles import export_styles
 
@@ -30,61 +32,43 @@ if TYPE_CHECKING:
 MODULE = "qgis_project_configurator_plugin.tools.export_styles"
 
 
-def test_export_styles_raises_if_main_window_none(
-    mocker: MockerFixture, qgis_iface: "QgisInterface"
-) -> None:
-    mocker.patch.object(qgis_iface, "mainWindow", return_value=None)
+class TestExportStylesTool:
+    def test_raises_when_main_window_is_unavailable(
+        self,
+        mocker: MockerFixture,
+        qgis_iface: "QgisInterface",
+    ) -> None:
+        mocker.patch.object(qgis_iface, "mainWindow", return_value=None)
 
-    with pytest.raises(RuntimeError, match="Cannot access main window"):
+        with pytest.raises(RuntimeError, match="Cannot access main window"):
+            export_styles()
+
+    def test_exports_selected_layers_when_dialog_accepted(
+        self,
+        mocker: MockerFixture,
+        qgis_iface: "QgisInterface",
+    ) -> None:
+        layer = QgsVectorLayer("Point?crs=epsg:4326", "roads", "memory")
+        mock_dialog_cls = mocker.patch(f"{MODULE}.ExportStylesDialog")
+        mock_dialog = mock_dialog_cls.return_value
+        mock_dialog.exec.return_value = QDialog.DialogCode.Accepted
+        mock_dialog.get_params.return_value = MagicMock(selected_layers=[layer])
+        mock_export = mocker.patch(f"{MODULE}.export_layer_styles")
+
         export_styles()
 
+        mock_dialog_cls.assert_called_once_with(qgis_iface.mainWindow())
+        mock_export.assert_called_once_with(layers=[layer])
 
-def test_export_styles_returns_early_if_dialog_cancelled(
-    mocker: MockerFixture, qgis_iface: "QgisInterface"
-) -> None:
-    mock_main_window = MagicMock()
-    mocker.patch.object(qgis_iface, "mainWindow", return_value=mock_main_window)
+    def test_does_not_export_when_dialog_cancelled(
+        self,
+        mocker: MockerFixture,
+    ) -> None:
+        mock_dialog_cls = mocker.patch(f"{MODULE}.ExportStylesDialog")
+        mock_dialog_cls.return_value.exec.return_value = QDialog.DialogCode.Rejected
+        mock_export = mocker.patch(f"{MODULE}.export_layer_styles")
 
-    mock_dialog_class = mocker.patch(f"{MODULE}.ExportStylesDialog")
-    mock_dialog_instance = mock_dialog_class.return_value
-    mock_dialog_instance.exec.return_value = False
+        export_styles()
 
-    mock_get_project = mocker.patch(f"{MODULE}.get_qgis_project_instance")
-    mock_export_layer_styles = mocker.patch(f"{MODULE}.export_layer_styles")
-
-    export_styles()
-
-    mock_dialog_class.assert_called_once_with(mock_main_window)
-    mock_get_project.assert_not_called()
-    mock_export_layer_styles.assert_not_called()
-
-
-def test_export_styles_success(
-    mocker: MockerFixture, qgis_iface: "QgisInterface"
-) -> None:
-    mock_main_window = MagicMock()
-    mocker.patch.object(qgis_iface, "mainWindow", return_value=mock_main_window)
-
-    mock_dialog_class = mocker.patch(f"{MODULE}.ExportStylesDialog")
-    mock_dialog_instance = mock_dialog_class.return_value
-
-    mock_dialog_instance.exec.return_value = True
-
-    mock_params = MagicMock()
-    mock_params.selected_layers = ["layer_a", "layer_b"]
-    mock_dialog_instance.get_params.return_value = mock_params
-
-    mock_project = MagicMock()
-    mocker.patch(f"{MODULE}.get_qgis_project_instance", return_value=mock_project)
-
-    mock_export_layer_styles = mocker.patch(f"{MODULE}.export_layer_styles")
-
-    export_styles()
-
-    mock_dialog_class.assert_called_once_with(mock_main_window)
-    mock_dialog_instance.get_params.assert_called_once()
-
-    mock_export_layer_styles.assert_called_once_with(
-        project=mock_project,
-        layers=["layer_a", "layer_b"],
-    )
+        mock_dialog_cls.return_value.get_params.assert_not_called()
+        mock_export.assert_not_called()

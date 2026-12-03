@@ -250,6 +250,7 @@ class TestLayerConfiguration:
         assert countries.maximumScale() == 10_000
 
         theme_collection = project.mapThemeCollection()
+        assert theme_collection is not None
         assert set(theme_collection.mapThemes()) == {"overview", "full"}
         assert theme_collection.mapThemeVisibleLayers("overview") == [countries]
         assert len(theme_collection.mapThemeVisibleLayers("full")) == 2
