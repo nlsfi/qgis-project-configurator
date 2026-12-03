@@ -45,6 +45,7 @@ def create_project(
         project=project,
         config=compiled_config,
         map_theme_manager=MapThemeManager(project),
+        store_metadata=store_metadata,
     )
     layout_manager = LayoutManager(
         project=project,
