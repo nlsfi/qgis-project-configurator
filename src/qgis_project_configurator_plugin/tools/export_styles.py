@@ -22,7 +22,6 @@ from qgis.utils import iface as utils_iface
 
 from qgis_project_configurator.api import export_layer_styles
 from qgis_project_configurator_plugin.ui.export_styles_dialog import ExportStylesDialog
-from qgis_project_configurator_plugin.utils import get_qgis_project_instance
 
 if typing.TYPE_CHECKING:
     from qgis.gui import QgisInterface
@@ -38,6 +37,5 @@ def export_styles() -> None:  # noqa: D103
     export_styles_dialog = ExportStylesDialog(iface.mainWindow())
 
     if export_styles_dialog.exec():
-        project = get_qgis_project_instance()
         params = export_styles_dialog.get_params()
-        export_layer_styles(project=project, layers=params.selected_layers)
+        export_layer_styles(layers=params.selected_layers)
