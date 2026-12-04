@@ -125,7 +125,7 @@ def _build_and_write_project(
     create_project(
         project=project,
         compiled_config=compiled,
-        feedback=LoggingProcessingFeedback(),
         store_metadata=store_metadata,
+        feedback=LoggingProcessingFeedback(),
     )
     write_project(project, project_path)

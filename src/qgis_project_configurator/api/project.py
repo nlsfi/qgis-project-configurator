@@ -34,12 +34,14 @@ LOGGER = logging.getLogger(__name__)
 def create_project(
     project: QgsProject,
     compiled_config: CompiledConfig,
-    feedback: QgsProcessingFeedback,
     *,
     store_metadata: bool = False,
+    feedback: QgsProcessingFeedback | None = None,
 ) -> None:
     """Populate a QGIS project from a compiled configuration."""
     profiler.clear()
+    if feedback is None:
+        feedback = QgsProcessingFeedback()
 
     layer_manager = LayerManager(
         project=project,
