@@ -21,11 +21,11 @@ from pathlib import Path
 
 from qgis.core import QgsProcessingFeedback, QgsProject
 
-from qgis_project_configurator.layer_manager import LayerManager
-from qgis_project_configurator.layout_manager import load_layouts
-from qgis_project_configurator.map_theme_manager import MapThemeManager
+from qgis_project_configurator.layers import LayerManager
+from qgis_project_configurator.layouts import load_layouts
+from qgis_project_configurator.map_themes import MapThemeManager
 from qgis_project_configurator.models import CompiledConfig
-from qgis_project_configurator.project_manager import ProjectManager
+from qgis_project_configurator.project_properties import ProjectManager
 from qgis_project_configurator.runtime_profiler import profiler
 
 LOGGER = logging.getLogger(__name__)

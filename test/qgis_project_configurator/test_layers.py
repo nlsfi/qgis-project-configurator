@@ -31,8 +31,8 @@ from qgis.core import (
     QgsVectorLayer,
 )
 
-from qgis_project_configurator.layer_manager import LayerManager
-from qgis_project_configurator.map_theme_manager import MapThemeManager
+from qgis_project_configurator.layers import LayerManager
+from qgis_project_configurator.map_themes import MapThemeManager
 from qgis_project_configurator.models import (
     LAYER_STYLE_FILE_PROPERTY,
     CompiledConfig,
@@ -269,7 +269,7 @@ class TestLayerConfiguration:
             return QgsVectorLayer("Point?crs=epsg:4326", baseName, "memory")
 
         mocker.patch(
-            "qgis_project_configurator.layer_manager.QgsVectorLayer",
+            "qgis_project_configurator.layers.QgsVectorLayer",
             side_effect=fake_vector_layer,
         )
 

@@ -29,7 +29,7 @@ from qgis_project_configurator.models import (
     ProjectEntry,
     ProjectProperties,
 )
-from qgis_project_configurator.project_manager import (
+from qgis_project_configurator.project_properties import (
     METADATA_SCOPE,
     ProjectManager,
     read_creation_context,
