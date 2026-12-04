@@ -32,7 +32,6 @@ from qgis.core import (
 )
 
 from qgis_project_configurator.layers import LayerManager
-from qgis_project_configurator.map_themes import MapThemeManager
 from qgis_project_configurator.models import (
     LAYER_STYLE_FILE_PROPERTY,
     CompiledConfig,
@@ -125,7 +124,6 @@ def _load_into_project(
     manager = LayerManager(
         project=project,
         config=compiled,
-        map_theme_manager=MapThemeManager(project),
         store_metadata=store_metadata,
         feedback=feedback,
     )

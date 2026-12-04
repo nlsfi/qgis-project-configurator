@@ -16,11 +16,14 @@
 # You should have received a copy of the GNU General Public License
 # along with QGIS Project Configurator.  If not, see <https://www.gnu.org/licenses/>.
 
-import logging
 from dataclasses import asdict
 from pathlib import Path
 
-from qgis.core import QgsCoordinateReferenceSystem, QgsProject
+from qgis.core import (
+    QgsCoordinateReferenceSystem,
+    QgsProcessingFeedback,
+    QgsProject,
+)
 
 from qgis_project_configurator.models import (
     METADATA_SCOPE,
@@ -28,8 +31,6 @@ from qgis_project_configurator.models import (
     ProjectCreationContext,
     ProjectEntry,
 )
-
-LOGGER = logging.getLogger(__name__)
 
 
 def read_creation_context(project: QgsProject) -> ProjectCreationContext:
@@ -61,60 +62,72 @@ def read_creation_context(project: QgsProject) -> ProjectCreationContext:
     )
 
 
-class ProjectManager:
-    """Manage project properties."""
+def write_project_properties(
+    project: QgsProject,
+    compiled_config: CompiledConfig,
+    *,
+    store_metadata: bool = False,
+    feedback: QgsProcessingFeedback | None = None,
+) -> None:
+    """Write project properties and optional creation metadata to a QGIS project."""
+    feedback = QgsProcessingFeedback() if feedback is None else feedback
 
-    def __init__(
-        self,
-        project: QgsProject,
-        compiled_config: CompiledConfig,
-    ) -> None:
-        self.project = project
-        self.project_properties = compiled_config.project_properties
-        self.context = compiled_config.context
+    for entry in compiled_config.project_properties:
+        # CRS is a special case. Refactor if these become common.
+        if entry.scope == "crs":
+            _set_project_crs(project, entry.value, feedback)
+        else:
+            _write_project_entry(project, entry, feedback)
 
-    def _write_project_entry(self, entry: ProjectEntry) -> None:
-        LOGGER.info("Writing project entry: %s", asdict(entry))
-        self.project.writeEntry(scope=entry.scope, key=entry.key, value=entry.value)
+    if store_metadata:
+        _write_creation_metadata(project, compiled_config.context, feedback)
 
-    def write_project_properties(self, *, store_metadata: bool = False) -> None:
-        """Write project properties to the created QGIS project."""
-        for entry in self.project_properties:
-            # Crs is a special case. Refactor if these become common.
-            if entry.scope == "crs":
-                self._handle_project_crs(entry.value)
-            else:
-                self._write_project_entry(entry)
-        if store_metadata:
-            self._write_project_creation_metadata()
 
-    def _handle_project_crs(self, crs: int) -> None:
-        LOGGER.info("Setting project crs to: epsg %s", crs)
-        self.project.setCrs(QgsCoordinateReferenceSystem.fromEpsgId(crs))
+def _write_project_entry(
+    project: QgsProject,
+    entry: ProjectEntry,
+    feedback: QgsProcessingFeedback,
+) -> None:
+    feedback.pushDebugInfo(f"Writing project entry: {asdict(entry)}")
+    project.writeEntry(scope=entry.scope, key=entry.key, value=entry.value)
 
-    def _write_project_creation_metadata(self) -> None:
-        LOGGER.info("writing project creation metadata into project")
-        self._write_project_entry(
-            ProjectEntry(
-                scope="qgis_project_configurator",
-                key="config_path",
-                value=str(self.context.config_path.resolve()),
-            )
-        )
-        self._write_project_entry(
-            ProjectEntry(
-                scope="qgis_project_configurator",
-                key="style_variant",
-                value=self.context.style_variant or "",
-            )
-        )
-        data_source = (
-            str(self.context.data_source.resolve())
-            if isinstance(self.context.data_source, Path)
-            else self.context.data_source
-        )
-        self._write_project_entry(
-            ProjectEntry(
-                scope="qgis_project_configurator", key="data_source", value=data_source
-            )
-        )
+
+def _set_project_crs(
+    project: QgsProject,
+    crs: int,
+    feedback: QgsProcessingFeedback,
+) -> None:
+    feedback.pushInfo(f"Setting project CRS to EPSG:{crs}")
+    project.setCrs(QgsCoordinateReferenceSystem.fromEpsgId(crs))
+
+
+def _write_creation_metadata(
+    project: QgsProject,
+    context: ProjectCreationContext,
+    feedback: QgsProcessingFeedback,
+) -> None:
+    feedback.pushDebugInfo("Writing project creation metadata into project")
+    data_source = (
+        str(context.data_source.resolve())
+        if isinstance(context.data_source, Path)
+        else context.data_source
+    )
+    metadata_entries = (
+        ProjectEntry(
+            scope=METADATA_SCOPE,
+            key="config_path",
+            value=str(context.config_path.resolve()),
+        ),
+        ProjectEntry(
+            scope=METADATA_SCOPE,
+            key="style_variant",
+            value=context.style_variant or "",
+        ),
+        ProjectEntry(
+            scope=METADATA_SCOPE,
+            key="data_source",
+            value=data_source,
+        ),
+    )
+    for entry in metadata_entries:
+        _write_project_entry(project, entry, feedback)

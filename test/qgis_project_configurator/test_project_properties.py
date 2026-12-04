@@ -16,148 +16,110 @@
 # You should have received a copy of the GNU General Public License
 # along with QGIS Project Configurator.  If not, see <https://www.gnu.org/licenses/>.
 
-from collections.abc import Callable
 from pathlib import Path
-from unittest.mock import MagicMock, call
 
 import pytest
 from qgis.core import QgsCoordinateReferenceSystem, QgsProject
 
 from qgis_project_configurator.models import (
+    METADATA_SCOPE,
     CompiledConfig,
     ProjectCreationContext,
     ProjectEntry,
     ProjectProperties,
 )
 from qgis_project_configurator.project_properties import (
-    METADATA_SCOPE,
-    ProjectManager,
     read_creation_context,
+    write_project_properties,
 )
 
 
-@pytest.fixture
-def mock_project() -> MagicMock:
-    return MagicMock()
-
-
-@pytest.fixture
-def make_project_manager(
-    mock_project: MagicMock, tmp_path: Path
-) -> Callable[..., ProjectManager]:
-    """Create a ProjectManager with mock_project and defaults."""
-    default_config_path = tmp_path.resolve() / "config.yaml"
-
-    def _make(
-        *,
-        project: QgsProject | MagicMock = mock_project,
-        project_properties: ProjectProperties | None = None,
-        config_path: Path = default_config_path,
-        data_source: str | Path = "gpkg",
-        style_variant: str | None = "default",
-    ) -> ProjectManager:
-        properties = (
-            project_properties
-            if project_properties is not None
-            else [ProjectEntry(scope="scope", key="key", value="value")]
-        )
-        compiled = CompiledConfig(
-            layer_tree=[],
-            project_properties=properties,
-            layouts=[],
-            metadata={},
-            context=ProjectCreationContext(
-                config_path=config_path,
-                data_source=data_source,
-                style_variant=style_variant,
-            ),
-        )
-        return ProjectManager(project=project, compiled_config=compiled)
-
-    return _make
+def _make_compiled_config(
+    tmp_path: Path,
+    *,
+    project_properties: ProjectProperties | None = None,
+    config_path: Path | None = None,
+    data_source: str | Path = "gpkg",
+    style_variant: str | None = "default",
+) -> CompiledConfig:
+    properties = (
+        project_properties
+        if project_properties is not None
+        else [ProjectEntry(scope="scope", key="key", value="value")]
+    )
+    return CompiledConfig(
+        layer_tree=[],
+        project_properties=properties,
+        layouts=[],
+        metadata={},
+        context=ProjectCreationContext(
+            config_path=config_path or tmp_path.resolve() / "config.yaml",
+            data_source=data_source,
+            style_variant=style_variant,
+        ),
+    )
 
 
 class TestWriteProjectProperties:
-    def test_writes_entries_without_metadata_by_default(
-        self,
-        make_project_manager: Callable[..., ProjectManager],
-        mock_project: MagicMock,
+    def test_writes_entries_does_not_write_creation_metadata_by_default(
+        self, tmp_path: Path
     ) -> None:
-        manager = make_project_manager()
+        project = QgsProject()
+        compiled = _make_compiled_config(tmp_path)
 
-        manager.write_project_properties()
+        write_project_properties(project, compiled)
 
-        mock_project.writeEntry.assert_called_once_with(
-            scope="scope", key="key", value="value"
-        )
+        assert project.readEntry("scope", "key", "") == ("value", True)
+        assert project.readEntry(METADATA_SCOPE, "config_path", "") == ("", False)
 
-    def test_writes_creation_metadata_when_requested(
-        self,
-        make_project_manager: Callable[..., ProjectManager],
-        mock_project: MagicMock,
-        tmp_path: Path,
-    ) -> None:
+    def test_writes_creation_metadata_when_requested(self, tmp_path: Path) -> None:
         config_path = tmp_path.resolve() / "config.yaml"
-        manager = make_project_manager(config_path=config_path)
+        project = QgsProject()
+        compiled = _make_compiled_config(tmp_path, config_path=config_path)
 
-        manager.write_project_properties(store_metadata=True)
+        write_project_properties(project, compiled, store_metadata=True)
 
-        assert mock_project.writeEntry.call_args_list == [
-            call(scope="scope", key="key", value="value"),
-            call(
-                scope=METADATA_SCOPE,
-                key="config_path",
-                value=str(config_path),
-            ),
-            call(
-                scope=METADATA_SCOPE,
-                key="style_variant",
-                value="default",
-            ),
-            call(
-                scope=METADATA_SCOPE,
-                key="data_source",
-                value="gpkg",
-            ),
-        ]
+        assert project.readEntry("scope", "key", "") == ("value", True)
+        assert project.readEntry(METADATA_SCOPE, "config_path", "") == (
+            str(config_path),
+            True,
+        )
+        assert project.readEntry(METADATA_SCOPE, "style_variant", "") == (
+            "default",
+            True,
+        )
+        assert project.readEntry(METADATA_SCOPE, "data_source", "") == ("gpkg", True)
 
-    def test_stores_none_style_variant_as_empty_string(
-        self,
-        make_project_manager: Callable[..., ProjectManager],
-        mock_project: MagicMock,
-    ) -> None:
-        manager = make_project_manager(project_properties=[], style_variant=None)
-
-        manager.write_project_properties(store_metadata=True)
-
-        mock_project.writeEntry.assert_any_call(
-            scope=METADATA_SCOPE,
-            key="style_variant",
-            value="",
+    def test_stores_none_style_variant_as_empty_string(self, tmp_path: Path) -> None:
+        project = QgsProject()
+        compiled = _make_compiled_config(
+            tmp_path, project_properties=[], style_variant=None
         )
 
-    def test_sets_project_crs_from_epsg_id(
-        self,
-        make_project_manager: Callable[..., ProjectManager],
-        mock_project: MagicMock,
-    ) -> None:
-        manager = make_project_manager(
-            project_properties=[ProjectEntry(scope="crs", key="/", value=3067)]
+        write_project_properties(project, compiled, store_metadata=True)
+
+        assert project.readEntry(METADATA_SCOPE, "style_variant", "fallback") == (
+            "",
+            True,
         )
 
-        manager.write_project_properties()
-
-        mock_project.setCrs.assert_called_once_with(
-            QgsCoordinateReferenceSystem.fromEpsgId(3067)
+    def test_sets_project_crs_from_epsg_id(self, tmp_path: Path) -> None:
+        project = QgsProject()
+        compiled = _make_compiled_config(
+            tmp_path,
+            project_properties=[ProjectEntry(scope="crs", key="/", value=3067)],
         )
-        mock_project.writeEntry.assert_not_called()
+
+        write_project_properties(project, compiled)
+
+        assert project.crs() == QgsCoordinateReferenceSystem.fromEpsgId(3067)
+        assert project.readEntry("crs", "/", "") == ("", False)
 
 
 class TestCreationMetadataRoundTrip:
     @pytest.mark.parametrize("style_variant", ["public", None])
     def test_round_trip_with_string_data_source(
         self,
-        make_project_manager: Callable[..., ProjectManager],
         tmp_path: Path,
         style_variant: str | None,
     ) -> None:
@@ -165,14 +127,14 @@ class TestCreationMetadataRoundTrip:
         config_file.touch()
 
         project = QgsProject()
-        manager = make_project_manager(
-            project=project,
+        compiled = _make_compiled_config(
+            tmp_path,
             project_properties=[],
             config_path=config_file,
             data_source="db",
             style_variant=style_variant,
         )
-        manager.write_project_properties(store_metadata=True)
+        write_project_properties(project, compiled, store_metadata=True)
 
         assert read_creation_context(project) == ProjectCreationContext(
             config_path=config_file,
@@ -180,25 +142,21 @@ class TestCreationMetadataRoundTrip:
             style_variant=style_variant,
         )
 
-    def test_round_trip_with_gpkg_path_data_source(
-        self,
-        make_project_manager: Callable[..., ProjectManager],
-        tmp_path: Path,
-    ) -> None:
+    def test_round_trip_with_gpkg_path_data_source(self, tmp_path: Path) -> None:
         config_file = tmp_path.resolve() / "config.yaml"
         config_file.touch()
         gpkg_file = tmp_path.resolve() / "override.gpkg"
         gpkg_file.touch()
 
         project = QgsProject()
-        manager = make_project_manager(
-            project=project,
+        compiled = _make_compiled_config(
+            tmp_path,
             project_properties=[],
             config_path=config_file,
             data_source=gpkg_file,
             style_variant=None,
         )
-        manager.write_project_properties(store_metadata=True)
+        write_project_properties(project, compiled, store_metadata=True)
 
         result = read_creation_context(project)
         assert isinstance(result.data_source, Path)

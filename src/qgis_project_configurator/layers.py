@@ -28,7 +28,7 @@ from qgis.core import (
     QgsVectorLayer,
 )
 
-from qgis_project_configurator.map_themes import MapThemeManager
+from qgis_project_configurator.map_themes import add_map_themes
 from qgis_project_configurator.models import (
     LAYER_STYLE_FILE_PROPERTY,
     CompiledConfig,
@@ -51,14 +51,12 @@ class LayerManager:
         self,
         project: QgsProject,
         config: CompiledConfig,
-        map_theme_manager: MapThemeManager,
         *,
         store_metadata: bool = False,
         feedback: QgsProcessingFeedback | None = None,
     ) -> None:
         self.project = project
         self.config = config
-        self.map_theme_manager = map_theme_manager
         self.store_metadata = store_metadata
         self.feedback = QgsProcessingFeedback() if feedback is None else feedback
         self.layers_by_map_themes: dict[str, list[QgsMapLayer]] = {}
@@ -249,4 +247,4 @@ class LayerManager:
         for node in self.config.layer_tree:
             self._add_layer_tree_node(node, root)
 
-        self.map_theme_manager.add_themes(self.layers_by_map_themes)
+        add_map_themes(self.project, self.layers_by_map_themes, feedback=self.feedback)
