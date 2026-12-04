@@ -17,6 +17,7 @@
 # along with QGIS Project Configurator.  If not, see <https://www.gnu.org/licenses/>.
 
 import logging
+from pathlib import Path
 
 from qgis.core import (
     QgsPrintLayout,
@@ -33,50 +34,69 @@ from qgis_project_configurator.runtime_profiler import profile_function
 LOGGER = logging.getLogger(__name__)
 
 
-class LayoutManager:
-    """Manage layouts."""
+@profile_function("Load layouts")
+def load_layouts(
+    project: QgsProject,
+    layouts: PrintLayouts,
+    *,
+    feedback: QgsProcessingFeedback | None = None,
+) -> None:
+    """Load print layouts into the QGIS project."""
+    feedback = QgsProcessingFeedback() if feedback is None else feedback
+    qgs_layout_manager = project.layoutManager()
+    if qgs_layout_manager is None:
+        feedback.reportError("Cannot access layout manager")
+        return
 
-    def __init__(self, project: QgsProject, layouts: PrintLayouts) -> None:
-        self.project = project
-        self.layouts = layouts
-        self.qgs_layout_manager = self.project.layoutManager()
-
-    @profile_function("Load layouts")
-    def load_layouts(self, feedback: QgsProcessingFeedback) -> None:
-        """Load layouts."""
-        if not self.qgs_layout_manager:
-            LOGGER.error("Could not access layout manager")
+    for layout_config in layouts:
+        if feedback.isCanceled():
             return
-        for layout_config in self.layouts:
-            if feedback.isCanceled():
-                return
 
-            feedback.pushInfo(f"Loading layout from {layout_config.layout_file}")
-            qgs_print_layout = QgsPrintLayout(self.project)
-            qgs_print_layout.initializeDefaults()
-            with layout_config.layout_file.open() as f:
-                template_xml = f.read()
-            doc = QDomDocument()  # noqa: SC200
-            doc.setContent(template_xml)
-            _layout_items, success = qgs_print_layout.loadFromTemplate(
-                doc, QgsReadWriteContext()
+        feedback.pushInfo(f"Loading layout from {layout_config.layout_file}")
+        print_layout = QgsPrintLayout(project)
+        print_layout.initializeDefaults()
+        doc = _parse_template(layout_config.layout_file)
+        _layout_items, success = print_layout.loadFromTemplate(
+            doc, QgsReadWriteContext()
+        )
+        if not success:
+            feedback.reportError(f"Cannot load layout from {layout_config.layout_file}")
+            return
+
+        if layout_config.atlas_coverage_layer_name:
+            _configure_atlas(
+                project, print_layout, layout_config.atlas_coverage_layer_name, feedback
             )
-            if not success:
-                feedback.reportError("Cannot load layout")
-                return
-            if layout_config.atlas_coverage_layer_name:
-                atlas = qgs_print_layout.atlas()
-                if not atlas:
-                    feedback.reportError("cannot access atlas")
-                    return
-                atlas.setEnabled(True)
-                # Note that setting atlas coverage layer relies on unique layer
-                # name
-                layer = self.project.mapLayersByName(
-                    layout_config.atlas_coverage_layer_name
-                )[0]
-                if not isinstance(layer, QgsVectorLayer):
-                    msg = "Atlas creation failed: coverage layer is not a vector layer"
-                    raise RuntimeError(msg)
-                atlas.setCoverageLayer(layer)
-            self.qgs_layout_manager.addLayout(qgs_print_layout)
+
+        qgs_layout_manager.addLayout(print_layout)
+
+
+def _parse_template(layout_file: Path) -> QDomDocument:
+    doc = QDomDocument()  # noqa: SC200
+    doc.setContent(layout_file.read_text(encoding="utf-8"))
+    return doc
+
+
+def _configure_atlas(
+    project: QgsProject,
+    layout: QgsPrintLayout,
+    coverage_layer_name: str,
+    feedback: QgsProcessingFeedback,
+) -> None:
+    atlas = layout.atlas()
+    if atlas is None:
+        feedback.reportError("Cannot access atlas")
+        return
+
+    matching_layers = project.mapLayersByName(coverage_layer_name)
+    if not matching_layers:
+        msg = f"Atlas creation failed: coverage layer '{coverage_layer_name}' not found"
+        raise RuntimeError(msg)
+
+    layer = matching_layers[0]
+    if not isinstance(layer, QgsVectorLayer):
+        msg = "Atlas creation failed: coverage layer is not a vector layer"
+        raise TypeError(msg)
+
+    atlas.setEnabled(True)
+    atlas.setCoverageLayer(layer)
