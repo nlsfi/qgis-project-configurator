@@ -38,6 +38,10 @@ layer_tree:
         table: 'countries'
         scale: {min: 0, max: 0}
 
+layouts:
+  - layout_file: ./layouts/layout.qpt
+    atlas_coverage_layer: lakes
+
 project_properties:
   WMSServiceCapabilities: true
   WMSServiceTitle: The title of the service
