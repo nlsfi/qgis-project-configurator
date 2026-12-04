@@ -127,8 +127,9 @@ def _load_into_project(
         config=compiled,
         map_theme_manager=MapThemeManager(project),
         store_metadata=store_metadata,
+        feedback=feedback,
     )
-    manager.load_layers(feedback)
+    manager.load_layers()
     return project, feedback
 
 

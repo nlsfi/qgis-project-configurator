@@ -16,7 +16,6 @@
 # You should have received a copy of the GNU General Public License
 # along with QGIS Project Configurator.  If not, see <https://www.gnu.org/licenses/>.
 
-import logging
 from pathlib import Path
 
 from qgis.core import (
@@ -44,10 +43,6 @@ from qgis_project_configurator.models import (
 )
 from qgis_project_configurator.runtime_profiler import profile_function, profiler
 
-NON_BREAK_SPACE = "\xa0"
-
-LOGGER = logging.getLogger(__name__)
-
 
 class LayerManager:
     """Manage QGIS map layers."""
@@ -59,12 +54,14 @@ class LayerManager:
         map_theme_manager: MapThemeManager,
         *,
         store_metadata: bool = False,
+        feedback: QgsProcessingFeedback | None = None,
     ) -> None:
         self.project = project
         self.config = config
-        self.layers_by_map_themes: dict[str, list[QgsMapLayer]] = {}
         self.map_theme_manager = map_theme_manager
         self.store_metadata = store_metadata
+        self.feedback = QgsProcessingFeedback() if feedback is None else feedback
+        self.layers_by_map_themes: dict[str, list[QgsMapLayer]] = {}
 
         self._map_layer_count = self.config.count_map_layers()
         self._added_map_layers = 0
@@ -75,6 +72,10 @@ class LayerManager:
             if self._map_layer_count
             else 0
         )
+
+    def _advance_progress(self) -> None:
+        self._added_map_layers += 1
+        self.feedback.setProgress(self._progress())
 
     def _load_postgis_layer(
         self, layer_name: str, source: PostgisSource
@@ -100,15 +101,33 @@ class LayerManager:
             providerLib="ogr",
         )
 
+    def _create_vector_layer(self, node: VectorLayer) -> QgsVectorLayer | None:
+        if isinstance(node.data_source, GpkgSource):
+            return self._load_gpkg_layer(node.name, node.data_source)
+        if isinstance(node.data_source, PostgisSource):
+            return self._load_postgis_layer(node.name, node.data_source)
+        return None
+
     @profile_function("load style")
-    def _load_layer_style(self, style_file: Path, layer: QgsMapLayer) -> None:
-        if style_file.exists():
-            LOGGER.info("Loading style from: %s", style_file)
-            message, success = layer.loadNamedStyle(str(style_file))
-            if not success:
-                LOGGER.error("Loading style failed: %s", message)
-        else:
-            LOGGER.error("Style file not found: %s", style_file)
+    def _load_layer_style(
+        self,
+        style_file: Path,
+        layer: QgsMapLayer,
+    ) -> None:
+        if not style_file.exists():
+            self.feedback.reportError(
+                f"Style file not found for {layer.name()}: {style_file}"
+            )
+            return
+
+        self.feedback.pushDebugInfo(
+            f"Loading style for {layer.name()} from {style_file}"
+        )
+        message, success = layer.loadNamedStyle(str(style_file))
+        if not success:
+            self.feedback.reportError(
+                f"Loading style failed for {layer.name()}: {message}"
+            )
 
     @profile_function("set scale")
     def _set_layer_scale(self, layer: QgsMapLayer, scale: Scale) -> None:
@@ -118,94 +137,74 @@ class LayerManager:
         layer.setMinimumScale(scale.min or 0)
         layer.setMaximumScale(scale.max or 0)
 
-    def _indent(self, level: int) -> str:
-        return level * 2 * NON_BREAK_SPACE
-
-    def _advance_progress(self, feedback: QgsProcessingFeedback) -> None:
-        self._added_map_layers += 1
-        feedback.setProgress(self._progress())
-
     def _add_layer_tree_node(
         self,
         node: LayerTreeNode,
         parent_group: QgsLayerTreeGroup | QgsLayerTree,
-        level: int,
-        *,
-        feedback: QgsProcessingFeedback,
     ) -> None:
-        if feedback.isCanceled():
+        if self.feedback.isCanceled():
             return
         if isinstance(node, LayerGroup):
-            self._add_group_node(node, parent_group, level, feedback=feedback)
+            self._add_group_node(node, parent_group)
         elif isinstance(node, EmbeddedLayerGroup):
-            self._add_embedded_group_node(node, parent_group, level, feedback=feedback)
+            self._add_embedded_group_node(node, parent_group)
         elif isinstance(node, VectorLayer):
-            self._add_vector_layer_node(node, parent_group, level, feedback=feedback)
+            self._add_vector_layer_node(node, parent_group)
 
     def _add_group_node(
         self,
         node: LayerGroup,
         parent_group: QgsLayerTreeGroup | QgsLayerTree,
-        level: int,
-        *,
-        feedback: QgsProcessingFeedback,
     ) -> None:
-        feedback.pushInfo(f"{self._indent(level)}{node.name}")
+        self.feedback.pushInfo(f"Adding group: {node.name}")
         group = parent_group.addGroup(node.name)
         if group is None:
-            feedback.reportError(f"Cannot create group {node.name}")
+            self.feedback.reportError(f"Cannot create group: {node.name}")
             return
         group.setExpanded(False)
         for child in node.children:
-            self._add_layer_tree_node(child, group, level + 1, feedback=feedback)
+            self._add_layer_tree_node(child, group)
 
     def _add_embedded_group_node(
         self,
         node: EmbeddedLayerGroup,
         parent_group: QgsLayerTreeGroup | QgsLayerTree,
-        level: int,
-        *,
-        feedback: QgsProcessingFeedback,
     ) -> None:
-        feedback.pushInfo(
-            f"{self._indent(level)}{node.name} - embedded group from {node.source}"
-        )
-        LOGGER.info("Embedding group %s from %s", node.name, node.source)
+        self.feedback.pushInfo(f"Embedding group {node.name} from {node.source}")
         embedded_group = self.project.createEmbeddedGroup(
             node.name,
             str(node.source),
             invisibleLayers=[],
         )
-        if embedded_group is not None:
-            parent_group.addChildNode(embedded_group)
-            self._advance_progress(feedback)
+        if embedded_group is None:
+            self.feedback.reportError(
+                f"Cannot embed group {node.name} from {node.source}"
+            )
+            return
+        parent_group.addChildNode(embedded_group)
+        self._advance_progress()
 
     def _add_vector_layer_node(
         self,
         node: VectorLayer,
         parent_group: QgsLayerTreeGroup | QgsLayerTree,
-        level: int,
-        *,
-        feedback: QgsProcessingFeedback,
     ) -> None:
         profiler.start(node.name)
         try:
-            if isinstance(node.data_source, GpkgSource):
-                layer = self._load_gpkg_layer(node.name, node.data_source)
-            elif isinstance(node.data_source, PostgisSource):
-                layer = self._load_postgis_layer(node.name, node.data_source)
-            else:
+            layer = self._create_vector_layer(node)
+            if layer is None:
                 return
 
             if layer.isValid():
-                feedback.pushInfo(f"{self._indent(level)}{node.name}")
+                self.feedback.pushInfo(f"Adding layer: {node.name}")
             else:
-                feedback.reportError(
-                    f"{self._indent(level)}{node.name} - Invalid layer"
-                )
+                self.feedback.reportError(f"Invalid layer: {node.name}")
 
             if node.style_file is not None:
-                self._load_layer_style(style_file=node.style_file, layer=layer)
+                self._load_layer_style(
+                    style_file=node.style_file,
+                    layer=layer,
+                )
                 if self.store_metadata:
                     layer.setCustomProperty(
                         LAYER_STYLE_FILE_PROPERTY, str(node.style_file)
@@ -215,7 +214,9 @@ class LayerManager:
             self._add_layer_to_map_themes(layer, node.map_theme_names)
 
             if self.project.addMapLayer(layer, addToLegend=False) is None:
-                feedback.reportError("Adding layer to project failed")
+                self.feedback.reportError(
+                    f"Adding layer to project failed: {node.name}"
+                )
                 return
 
             profiled_add_layer = profile_function("add layer to the tree")(
@@ -225,7 +226,7 @@ class LayerManager:
             if tree_layer is not None:
                 tree_layer.setExpanded(False)
 
-            self._advance_progress(feedback)
+            self._advance_progress()
         finally:
             profiler.end()
 
@@ -237,15 +238,15 @@ class LayerManager:
             self.layers_by_map_themes.setdefault(theme_name, []).append(layer)
 
     @profile_function("Load layers")
-    def load_layers(self, feedback: QgsProcessingFeedback) -> None:
+    def load_layers(self) -> None:
         """Load layers to the QGIS project."""
         root = self.project.layerTreeRoot()
         if root is None:
-            feedback.reportError("cannot initialize layer tree")
+            self.feedback.reportError("Cannot initialize layer tree")
             return
 
-        feedback.pushInfo("Loading layers:")
+        self.feedback.pushInfo("Loading layers:")
         for node in self.config.layer_tree:
-            self._add_layer_tree_node(node, root, level=0, feedback=feedback)
+            self._add_layer_tree_node(node, root)
 
         self.map_theme_manager.add_themes(self.layers_by_map_themes)

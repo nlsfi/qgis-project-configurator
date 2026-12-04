@@ -22,7 +22,7 @@ from pathlib import Path
 from qgis.core import QgsProcessingFeedback, QgsProject
 
 from qgis_project_configurator.layer_manager import LayerManager
-from qgis_project_configurator.layout_manager import LayoutManager
+from qgis_project_configurator.layout_manager import load_layouts
 from qgis_project_configurator.map_theme_manager import MapThemeManager
 from qgis_project_configurator.models import CompiledConfig
 from qgis_project_configurator.project_manager import ProjectManager
@@ -48,17 +48,14 @@ def create_project(
         config=compiled_config,
         map_theme_manager=MapThemeManager(project),
         store_metadata=store_metadata,
-    )
-    layout_manager = LayoutManager(
-        project=project,
-        layouts=compiled_config.layouts,
+        feedback=feedback,
     )
     project_manager = ProjectManager(
         project=project,
         compiled_config=compiled_config,
     )
-    layer_manager.load_layers(feedback)
-    layout_manager.load_layouts(feedback)
+    layer_manager.load_layers()
+    load_layouts(project, compiled_config.layouts, feedback=feedback)
     project_manager.write_project_properties(store_metadata=store_metadata)
 
 
