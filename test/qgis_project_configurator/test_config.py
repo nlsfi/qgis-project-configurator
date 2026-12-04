@@ -21,7 +21,7 @@ from pathlib import Path
 
 import pytest
 
-from qgis_project_configurator.config_compiler import ConfigCompiler
+from qgis_project_configurator.config import ConfigCompiler
 from qgis_project_configurator.models import (
     CompiledConfig,
     EmbeddedLayerGroup,

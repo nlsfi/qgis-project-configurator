@@ -31,9 +31,9 @@ from qgis.core import (
 from qgis.PyQt.QtGui import QColor
 
 from qgis_project_configurator.models import LAYER_STYLE_FILE_PROPERTY
-from qgis_project_configurator.style_exporter import export_layer_styles, save_style
+from qgis_project_configurator.styles import export_layer_styles, save_style
 
-MODULE = "qgis_project_configurator.style_exporter"
+MODULE = "qgis_project_configurator.styles"
 
 
 def _make_layer(name: str, style_file: Path | None = None) -> QgsVectorLayer:

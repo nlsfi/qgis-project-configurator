@@ -19,9 +19,9 @@
 import logging
 from pathlib import Path
 
-from qgis_project_configurator.config_compiler import ConfigCompiler
+from qgis_project_configurator.config import ConfigCompiler
 from qgis_project_configurator.models import CompiledConfig
-from qgis_project_configurator.yaml_loader import load_config
+from qgis_project_configurator.yaml_utils import load_config
 
 LOGGER = logging.getLogger(__name__)
 

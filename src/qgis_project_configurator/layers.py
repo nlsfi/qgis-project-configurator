@@ -28,7 +28,7 @@ from qgis.core import (
     QgsVectorLayer,
 )
 
-from qgis_project_configurator.map_theme_manager import MapThemeManager
+from qgis_project_configurator.map_themes import MapThemeManager
 from qgis_project_configurator.models import (
     LAYER_STYLE_FILE_PROPERTY,
     CompiledConfig,
