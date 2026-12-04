@@ -50,8 +50,7 @@ def create_configuration_template(
     feedback: QgsProcessingFeedback | None = None,
 ) -> dict:
     """Create a config template."""
-    if feedback is None:
-        feedback = QgsProcessingFeedback()
+    feedback = QgsProcessingFeedback() if feedback is None else feedback
     layer_tree = project.layerTreeRoot()
     if layer_tree is None:
         msg = "Cannot create configuration template: Cannot access layer tree."

@@ -18,31 +18,32 @@
 
 import logging
 
-from qgis.core import QgsMapThemeCollection, QgsProject
+from qgis.core import QgsMapThemeCollection, QgsProcessingFeedback, QgsProject
 
 from qgis_project_configurator.models import MapThemes
 
 LOGGER = logging.getLogger(__name__)
 
 
-class MapThemeManager:
-    """Manage map themes in a QGIS project."""
+def add_map_themes(
+    project: QgsProject,
+    themes: MapThemes,
+    *,
+    feedback: QgsProcessingFeedback | None = None,
+) -> None:
+    """Add map themes and their layers to the QGIS project."""
+    feedback = QgsProcessingFeedback() if feedback is None else feedback
+    theme_collection = project.mapThemeCollection()
+    if theme_collection is None:
+        feedback.reportError("Cannot access map theme collection")
+        return
 
-    def __init__(
-        self,
-        project: QgsProject,
-    ) -> None:
-        self.project = project
-        self.theme_collection = self.project.mapThemeCollection()
-
-    def add_themes(self, themes: MapThemes) -> None:
-        """Add map themes to the project and layers to map themes."""
-        if not self.theme_collection:
-            return
-        for theme_name, layers in themes.items():
-            theme_record = QgsMapThemeCollection.MapThemeRecord()
-            for layer in layers:
-                LOGGER.info("adding layer %s to map theme %s", layer.name(), theme_name)
-                layer_record = QgsMapThemeCollection.MapThemeLayerRecord(layer)
-                theme_record.addLayerRecord(layer_record)
-            self.theme_collection.insert(theme_name, theme_record)
+    for theme_name, layers in themes.items():
+        theme_record = QgsMapThemeCollection.MapThemeRecord()
+        for layer in layers:
+            feedback.pushDebugInfo(
+                f"Adding layer {layer.name()} to map theme {theme_name}"
+            )
+            layer_record = QgsMapThemeCollection.MapThemeLayerRecord(layer)
+            theme_record.addLayerRecord(layer_record)
+        theme_collection.insert(theme_name, theme_record)

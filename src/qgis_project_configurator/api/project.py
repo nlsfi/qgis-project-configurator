@@ -23,9 +23,8 @@ from qgis.core import QgsProcessingFeedback, QgsProject
 
 from qgis_project_configurator.layers import LayerManager
 from qgis_project_configurator.layouts import load_layouts
-from qgis_project_configurator.map_themes import MapThemeManager
 from qgis_project_configurator.models import CompiledConfig
-from qgis_project_configurator.project_properties import ProjectManager
+from qgis_project_configurator.project_properties import write_project_properties
 from qgis_project_configurator.runtime_profiler import profiler
 
 LOGGER = logging.getLogger(__name__)
@@ -40,23 +39,21 @@ def create_project(
 ) -> None:
     """Populate a QGIS project from a compiled configuration."""
     profiler.clear()
-    if feedback is None:
-        feedback = QgsProcessingFeedback()
-
+    feedback = QgsProcessingFeedback() if feedback is None else feedback
     layer_manager = LayerManager(
-        project=project,
-        config=compiled_config,
-        map_theme_manager=MapThemeManager(project),
+        project,
+        compiled_config,
         store_metadata=store_metadata,
         feedback=feedback,
     )
-    project_manager = ProjectManager(
-        project=project,
-        compiled_config=compiled_config,
-    )
     layer_manager.load_layers()
     load_layouts(project, compiled_config.layouts, feedback=feedback)
-    project_manager.write_project_properties(store_metadata=store_metadata)
+    write_project_properties(
+        project,
+        compiled_config,
+        store_metadata=store_metadata,
+        feedback=feedback,
+    )
 
 
 def write_project(project: QgsProject, project_path: Path) -> None:
