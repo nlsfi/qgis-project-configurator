@@ -124,11 +124,11 @@ class CreateTemplateMapConfig(QgsProcessingAlgorithm):
             raise RuntimeError(msg)
 
         create_configuration_template(
-            self.output_path,
-            output_style_folder,
-            feedback,
             project,
-            config_style,
+            self.output_path,
+            style_folder=output_style_folder,
+            config_style=config_style,
+            feedback=feedback,
         )
 
         return True

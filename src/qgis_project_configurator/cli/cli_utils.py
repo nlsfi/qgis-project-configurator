@@ -30,53 +30,63 @@ class LoggingProcessingFeedback(QgsProcessingFeedback):
 
     def setProgressText(self, text: str | None) -> None:  # noqa: N802
         """Log progress text at INFO level and forward to parent feedback handler."""
-        LOGGER.info(text)
+        if text is not None:
+            LOGGER.info(text)
         super().setProgressText(text)
 
     def pushInfo(self, info: str | None) -> None:  # noqa: N802
         """Log general information at INFO level."""
-        LOGGER.info(info)
+        if info is not None:
+            LOGGER.info(info)
         super().pushInfo(info)
 
+    def pushWarning(self, warning: str | None) -> None:  # noqa: N802
+        """Log general warnings at WARNING level."""
+        if warning is not None:
+            LOGGER.warning(warning)
+        super().pushWarning(warning)
+
     def pushCommandInfo(self, info: str | None) -> None:  # noqa: N802
-        """Log command information at DEBUG level."""
-        LOGGER.debug(info)
+        """Log command information at INFO level."""
+        if info is not None:
+            LOGGER.debug(info)
         super().pushCommandInfo(info)
 
     def pushDebugInfo(self, info: str | None) -> None:  # noqa: N802
         """Log debug information at DEBUG level."""
-        LOGGER.debug(info)
+        if info is not None:
+            LOGGER.debug(info)
         super().pushDebugInfo(info)
 
     def pushConsoleInfo(self, info: str | None) -> None:  # noqa: N802
-        """Log console output at DEBUG level."""
-        LOGGER.debug(info)
+        """Log console output at INFO level."""
+        if info is not None:
+            LOGGER.debug(info)
         super().pushConsoleInfo(info)
 
     def reportError(self, error: str | None, fatalError: bool = False) -> None:  # noqa: FBT001, FBT002, N802, N803
-        """Log error messages at CRITICAL or ERROR level."""
-        if fatalError:
-            LOGGER.critical(error)
-        else:
-            LOGGER.error(error)
-        super().reportError(error)
+        """Log errors at CRITICAL or ERROR level."""
+        if error is not None:
+            if fatalError:
+                LOGGER.critical(error)
+            else:
+                LOGGER.error(error)
+        super().reportError(error, fatalError)
 
 
-def run_qgis(func: Callable):  # noqa: ANN201
+def run_qgis[**P, R](func: Callable[P, R]) -> Callable[P, R]:
     """Run a function with a headless QGIS application."""
 
     @wraps(func)
-    def wrapper(*args, **kwargs):  # noqa: ANN002, ANN003, ANN202
+    def wrapper(*args: P.args, **kwargs: P.kwargs) -> R:
         LOGGER.info("creating qgis")
         qgs = QgsApplication([], GUIenabled=False)  # noqa: SC200
         LOGGER.info("initializing qgis")
         qgs.initQgis()
-
-        return_value = func(*args, **kwargs)
-
-        LOGGER.info("Exiting qgis")
-        qgs.exitQgis()
-
-        return return_value
+        try:
+            return func(*args, **kwargs)
+        finally:
+            LOGGER.info("Exiting qgis")
+            qgs.exitQgis()
 
     return wrapper

@@ -41,6 +41,55 @@ class _StyleFolderConfig:
     relative: Path
 
 
+def create_configuration_template(
+    project: QgsProject,
+    output_file: Path,
+    *,
+    style_folder: Path | None = None,
+    config_style: ConfigStyle = ConfigStyle.DEFAULT,
+    feedback: QgsProcessingFeedback | None = None,
+) -> dict:
+    """Create a config template."""
+    if feedback is None:
+        feedback = QgsProcessingFeedback()
+    layer_tree = project.layerTreeRoot()
+    if layer_tree is None:
+        msg = "Cannot create configuration template: Cannot access layer tree."
+        raise RuntimeError(msg)
+
+    if style_folder:
+        style_folder.mkdir(parents=True, exist_ok=True)
+
+        relative = Path(os.path.relpath(style_folder, output_file.parent))
+        style_folder_config = _StyleFolderConfig(style_folder, relative)
+    else:
+        style_folder_config = None
+
+    config = {
+        "data_sources": {
+            "<data-source-name>": {
+                "type": "postgis",
+                "service": None,
+                "schema": "public",
+                "geom_column": "geom",
+            }
+        },
+        "layer_tree": [
+            config
+            for node in layer_tree.children()
+            if (config := _tree_node_to_config(node, style_folder_config, feedback))
+            is not None
+        ],
+        "style_variants": [],
+        "project_properties": {},
+        "layouts": [],
+    }
+
+    _write_to_yaml(config, output_file, config_style)
+
+    return config
+
+
 def _embedded_node_to_config(node: QgsLayerTreeNode) -> dict[str, Any]:
     return {
         "embedded_group": node.name(),
@@ -127,52 +176,6 @@ def _tree_node_to_config(
         return _layer_node_to_config(node, style_folder_config, feedback)
 
     return None
-
-
-def create_configuration_template(
-    output_file: Path,
-    style_folder: Path | None,
-    feedback: QgsProcessingFeedback,
-    project: QgsProject,
-    config_style: ConfigStyle = ConfigStyle.DEFAULT,
-) -> dict:
-    """Create a config template."""
-    layer_tree = project.layerTreeRoot()
-    if layer_tree is None:
-        msg = "Cannot create configuration template: Cannot access layer tree."
-        raise RuntimeError(msg)
-
-    if style_folder:
-        style_folder.mkdir(parents=True, exist_ok=True)
-
-        relative = Path(os.path.relpath(style_folder, output_file.parent))
-        style_folder_config = _StyleFolderConfig(style_folder, relative)
-    else:
-        style_folder_config = None
-
-    config = {
-        "data_sources": {
-            "<data-source-name>": {
-                "type": "postgis",
-                "service": None,
-                "schema": "public",
-                "geom_column": "geom",
-            }
-        },
-        "layer_tree": [
-            config
-            for node in layer_tree.children()
-            if (config := _tree_node_to_config(node, style_folder_config, feedback))
-            is not None
-        ],
-        "style_variants": [],
-        "project_properties": {},
-        "layouts": [],
-    }
-
-    _write_to_yaml(config, output_file, config_style)
-
-    return config
 
 
 def _write_to_yaml(

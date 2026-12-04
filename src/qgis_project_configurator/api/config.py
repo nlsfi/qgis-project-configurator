@@ -29,8 +29,8 @@ LOGGER = logging.getLogger(__name__)
 def compile_config(
     config_path: Path,
     data_source: str | Path,
-    style_variant: str | None = None,
     *,
+    style_variant: str | None = None,
     project_dir: Path | None = None,
 ) -> CompiledConfig:
     """Load and compile a YAML project configuration."""
