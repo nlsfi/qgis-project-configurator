@@ -73,7 +73,7 @@ class Plugin:
         )
         self.create_project_action.triggered.connect(
             lambda: execAlgorithmDialog(
-                "nlsmapprojectmanager:create-visualization-project"
+                "qgisprojectconfigurator:create-visualization-project"
             )
         )
 
@@ -91,7 +91,7 @@ class Plugin:
         )
         self.create_template_config_action.triggered.connect(
             lambda: execAlgorithmDialog(
-                "nlsmapprojectmanager:create-template-map-configuration"
+                "qgisprojectconfigurator:create-template-map-configuration"
             )
         )
 
