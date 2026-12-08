@@ -31,10 +31,8 @@ from qgis.core import (
     QgsProcessingParameterFolderDestination,
 )
 
-from qgis_project_configurator.api import (
-    ConfigStyle,
-    create_configuration_template,
-)
+from qgis_project_configurator.api import create_configuration_template
+from qgis_project_configurator.models import ConfigStyle
 
 
 class CreateTemplateMapConfig(QgsProcessingAlgorithm):

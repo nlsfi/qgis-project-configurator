@@ -22,8 +22,10 @@ from pathlib import Path
 
 from qgis.core import QgsMapLayer
 
-from qgis_project_configurator.api import StyleCategoryFlags
-from qgis_project_configurator.models import DEFAULT_STYLE_CATEGORIES
+from qgis_project_configurator.models import (
+    DEFAULT_STYLE_CATEGORIES,
+    StyleCategoryFlags,
+)
 
 
 @dataclass

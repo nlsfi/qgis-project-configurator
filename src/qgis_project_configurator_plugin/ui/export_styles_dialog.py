@@ -40,7 +40,10 @@ from qgis.PyQt.QtWidgets import (
 )
 from qgis.utils import iface as utils_iface
 
-from qgis_project_configurator.api import LAYER_STYLE_FILE_PROPERTY, StyleCategoryFlags
+from qgis_project_configurator.models import (
+    LAYER_STYLE_FILE_PROPERTY,
+    StyleCategoryFlags,
+)
 from qgis_project_configurator_plugin.tools.parameters import ExportStylesParams
 
 if typing.TYPE_CHECKING:

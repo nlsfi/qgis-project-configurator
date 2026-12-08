@@ -29,10 +29,8 @@ from qgis.core import (
     QgsProject,
 )
 
-from qgis_project_configurator.api import (
-    ConfigStyle,
-    create_configuration_template,
-)
+from qgis_project_configurator.api import create_configuration_template
+from qgis_project_configurator.models import ConfigStyle
 
 MODULE = "qgis_project_configurator.api.template"
 
