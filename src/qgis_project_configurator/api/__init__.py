@@ -22,12 +22,18 @@ from qgis_project_configurator.api.project import (
     write_project,
 )
 from qgis_project_configurator.api.template import create_configuration_template
-from qgis_project_configurator.models import ConfigStyle
+from qgis_project_configurator.models import (
+    LAYER_STYLE_FILE_PROPERTY,
+    ConfigStyle,
+    StyleCategoryFlags,
+)
 from qgis_project_configurator.styles import export_layer_styles
 from qgis_project_configurator.yaml_utils import load_config
 
 __all__ = [
+    "LAYER_STYLE_FILE_PROPERTY",
     "ConfigStyle",
+    "StyleCategoryFlags",
     "compile_config",
     "create_configuration_template",
     "create_project",

@@ -20,10 +20,9 @@ from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
 from enum import Enum, auto
 from pathlib import Path
-from typing import TYPE_CHECKING, Any
+from typing import Any
 
-if TYPE_CHECKING:
-    from qgis.core import QgsMapLayer
+from qgis.core import QgsMapLayer
 
 METADATA_SCOPE = "qgis_project_configurator"
 LAYER_STYLE_FILE_PROPERTY = f"{METADATA_SCOPE}/style_file"
@@ -63,7 +62,7 @@ class Scale:
 MapThemeNames = Sequence[str]
 
 
-MapThemes = Mapping[str, Sequence["QgsMapLayer"]]
+MapThemes = Mapping[str, Sequence[QgsMapLayer]]
 
 
 @dataclass(frozen=True)
@@ -162,3 +161,10 @@ class ConfigStyle(Enum):
 
     DEFAULT = auto()
     COMPACT_LAYERS = auto()
+
+
+StyleCategoryFlags = QgsMapLayer.StyleCategory | int
+
+DEFAULT_STYLE_CATEGORIES = (
+    QgsMapLayer.StyleCategory.Symbology | QgsMapLayer.StyleCategory.Labeling
+)

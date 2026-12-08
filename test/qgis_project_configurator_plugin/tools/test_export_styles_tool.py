@@ -17,14 +17,14 @@
 # along with QGIS Project Configurator.  If not, see <https://www.gnu.org/licenses/>.
 
 from typing import TYPE_CHECKING
-from unittest.mock import MagicMock
 
 import pytest
 from pytest_mock import MockerFixture
-from qgis.core import QgsVectorLayer
+from qgis.core import QgsMapLayer, QgsVectorLayer
 from qgis.PyQt.QtWidgets import QDialog
 
 from qgis_project_configurator_plugin.tools.export_styles import export_styles
+from qgis_project_configurator_plugin.tools.parameters import ExportStylesParams
 
 if TYPE_CHECKING:
     from qgis.gui import QgisInterface
@@ -49,16 +49,25 @@ class TestExportStylesTool:
         qgis_iface: "QgisInterface",
     ) -> None:
         layer = QgsVectorLayer("Point?crs=epsg:4326", "roads", "memory")
+        categories = (
+            QgsMapLayer.StyleCategory.Symbology | QgsMapLayer.StyleCategory.Labeling
+        )
         mock_dialog_cls = mocker.patch(f"{MODULE}.ExportStylesDialog")
         mock_dialog = mock_dialog_cls.return_value
         mock_dialog.exec.return_value = QDialog.DialogCode.Accepted
-        mock_dialog.get_params.return_value = MagicMock(selected_layers=[layer])
+        mock_dialog.get_params.return_value = ExportStylesParams(
+            selected_layers=[layer],
+            style_categories=categories,
+        )
         mock_export = mocker.patch(f"{MODULE}.export_layer_styles")
 
         export_styles()
 
         mock_dialog_cls.assert_called_once_with(qgis_iface.mainWindow())
-        mock_export.assert_called_once_with(layers=[layer])
+        mock_export.assert_called_once_with(
+            layers=[layer],
+            categories=categories,
+        )
 
     def test_does_not_export_when_dialog_cancelled(
         self,
