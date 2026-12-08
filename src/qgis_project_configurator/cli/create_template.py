@@ -21,11 +21,9 @@ from typing import Protocol
 
 from qgis.core import QgsProject
 
-from qgis_project_configurator.api import (
-    ConfigStyle,
-    create_configuration_template,
-)
+from qgis_project_configurator.api import create_configuration_template
 from qgis_project_configurator.cli.cli_utils import LoggingProcessingFeedback, run_qgis
+from qgis_project_configurator.models import ConfigStyle
 
 
 class CreateTemplateArgs(Protocol):
