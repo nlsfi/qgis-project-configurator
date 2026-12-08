@@ -40,7 +40,7 @@ layer_tree:
 
 layouts:
   - layout_file: ./layouts/layout.qpt
-    atlas_coverage_layer: lakes
+    atlas_coverage_layer: countries
 
 project_properties:
   WMSServiceCapabilities: true
