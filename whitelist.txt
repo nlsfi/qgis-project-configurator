@@ -15,6 +15,7 @@ crs
 csv
 dataframe
 dicts
+divmod
 dom
 dropdown
 epsg
@@ -41,6 +42,7 @@ hookimpl
 hookwrapper
 i18n
 iface
+ior
 levelname
 linestring
 linestringz
@@ -79,6 +81,7 @@ singleband
 srid
 stacklevel
 subparsers
+symbology3
 taskify
 teardown
 tmp

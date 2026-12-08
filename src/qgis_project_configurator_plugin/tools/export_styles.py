@@ -38,4 +38,6 @@ def export_styles() -> None:  # noqa: D103
 
     if export_styles_dialog.exec():
         params = export_styles_dialog.get_params()
-        export_layer_styles(layers=params.selected_layers)
+        export_layer_styles(
+            layers=params.selected_layers, categories=params.style_categories
+        )

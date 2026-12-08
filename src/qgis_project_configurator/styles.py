@@ -23,17 +23,22 @@ from pathlib import Path
 
 from qgis.core import QgsMapLayer
 
-from qgis_project_configurator.models import LAYER_STYLE_FILE_PROPERTY
+from qgis_project_configurator.models import (
+    DEFAULT_STYLE_CATEGORIES,
+    LAYER_STYLE_FILE_PROPERTY,
+    StyleCategoryFlags,
+)
 
 LOGGER = logging.getLogger(__name__)
 
 
-def save_style(layer: QgsMapLayer, style_path: Path) -> bool:
+def save_style(
+    layer: QgsMapLayer,
+    style_path: Path,
+    categories: StyleCategoryFlags = DEFAULT_STYLE_CATEGORIES,
+) -> bool:
     """Save layer style to file."""
     style_path.parent.mkdir(parents=True, exist_ok=True)
-    categories = (
-        QgsMapLayer.StyleCategory.Symbology | QgsMapLayer.StyleCategory.Labeling
-    )
     _msg, style_saved = layer.saveNamedStyle(
         str(style_path),
         typing.cast("QgsMapLayer.StyleCategory", categories),
@@ -41,7 +46,10 @@ def save_style(layer: QgsMapLayer, style_path: Path) -> bool:
     return style_saved
 
 
-def export_layer_styles(layers: Sequence[QgsMapLayer]) -> None:
+def export_layer_styles(
+    layers: Sequence[QgsMapLayer],
+    categories: StyleCategoryFlags = DEFAULT_STYLE_CATEGORIES,
+) -> None:
     """Export styles for the given layers using their stored QML file property."""
     for layer in layers:
         raw_path = layer.customProperty(LAYER_STYLE_FILE_PROPERTY)
@@ -50,7 +58,7 @@ def export_layer_styles(layers: Sequence[QgsMapLayer]) -> None:
             continue
 
         style_path = Path(raw_path)
-        if save_style(layer, style_path):
+        if save_style(layer, style_path, categories):
             LOGGER.info("Saved style for %s to path %s", layer.name(), style_path)
         else:
             LOGGER.error("Failed to save style for %s (%s)", layer.name(), style_path)
