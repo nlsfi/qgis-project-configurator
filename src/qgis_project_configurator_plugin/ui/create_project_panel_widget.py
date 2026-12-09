@@ -16,60 +16,53 @@
 # You should have received a copy of the GNU General Public License
 # along with QGIS Project Configurator.  If not, see <https://www.gnu.org/licenses/>.
 
-import logging
 import typing
-from importlib import resources
 from pathlib import Path
 
 from qgis.core import (
     QgsProcessingException,  # ty: ignore[unused-ignore-comment, unresolved-import]
 )
 from qgis.gui import QgsFileWidget, QgsPanelWidget, QgsProcessingParametersGenerator
-from qgis.PyQt import uic
-from qgis.PyQt.QtWidgets import QComboBox, QLabel, QWidget
+from qgis.PyQt.QtWidgets import QComboBox, QFormLayout, QLabel, QWidget
 
 from qgis_project_configurator.api import load_config
 
-ui_path = resources.files(__package__) / "create_project_panel_widget.ui"
-CreateProjectPanelWidgetBase, _ = uic.loadUiType(ui_path)
-
-LOGGER = logging.getLogger(__name__)
-
 CUSTOM_GPKG_LABEL = "Custom Geopackage"
+DEFAULT_STYLE_VARIANT_LABEL = "Default"
 
 
-class CreateProjectPanelWidget(
-    QgsPanelWidget,
-    QgsProcessingParametersGenerator,
-    CreateProjectPanelWidgetBase,
-):
+class CreateProjectPanelWidget(QgsPanelWidget, QgsProcessingParametersGenerator):
     """Widget for creating project."""
 
-    config_file_widget: QgsFileWidget
-    data_source_combo_box: QComboBox
-    style_variant_combo_box: QComboBox
-    geopackage_file_widget: QgsFileWidget
-    geopackage_file_label: QLabel
-
-    def __init__(self, parent: QWidget | None) -> None:
+    def __init__(self, parent: QWidget | None = None) -> None:
         QgsPanelWidget.__init__(self, parent)
         QgsProcessingParametersGenerator.__init__(self)
-        self.setupUi(self)
 
-        self.config: dict | None = None
+        self.config: dict[str, typing.Any] | None = None
 
-        # Widget configurations
-        self.geopackage_file_widget.setFilter("Geopackage files (*.gpkg)")
+        self.config_file_widget = QgsFileWidget(self)
         self.config_file_widget.setFilter("YAML files (*.yaml *.yml)")
+
+        self.data_source_combo_box = QComboBox(self)
+
+        self.geopackage_file_label = QLabel("Geopackage", self)
+        self.geopackage_file_widget = QgsFileWidget(self)
+        self.geopackage_file_widget.setFilter("Geopackage files (*.gpkg)")
+
+        self.style_variant_combo_box = QComboBox(self)
+
+        layout = QFormLayout(self)
+        layout.addRow("Configuration file", self.config_file_widget)
+        layout.addRow("Data source", self.data_source_combo_box)
+        layout.addRow(self.geopackage_file_label, self.geopackage_file_widget)
+        layout.addRow("Style variant", self.style_variant_combo_box)
 
         self.config_file_widget.fileChanged.connect(self._on_config_file_change)
         self.data_source_combo_box.currentTextChanged.connect(
             self._on_data_source_change
         )
 
-        # Form initialization
-        self.geopackage_file_widget.hide()
-        self.geopackage_file_label.hide()
+        self._set_override_geopackage_visible(visible=False)
 
     def _on_config_file_change(self, config_file: str) -> None:
         if config_file and Path(config_file).exists():
@@ -99,27 +92,33 @@ class CreateProjectPanelWidget(
         if self.config is None:
             return
 
-        data_sources = self.config.get("data_sources", {})
-        style_variants = self.config.get("style_variants", {})
+        data_sources = self.config.get("data_sources") or {}
+        style_variants = self.config.get("style_variants") or []
 
         for data_source_name in data_sources:
             self.data_source_combo_box.addItem(data_source_name)
         self.data_source_combo_box.addItem(CUSTOM_GPKG_LABEL)
 
-        for version in style_variants:
-            self.style_variant_combo_box.addItem(version)
+        self.style_variant_combo_box.addItem(DEFAULT_STYLE_VARIANT_LABEL, "")
+        for variant in style_variants:
+            self.style_variant_combo_box.addItem(variant, variant)
 
     @typing.override
-    def setParameters(self, parameters: dict[str | None, typing.Any]) -> None:  # type: ignore[reportGeneralTypeIssues]
-        self.config_file_widget.setFilePath(parameters.get("CONFIG_PATH", ""))
-        self.style_variant_combo_box.setCurrentText(parameters.get("STYLE_VARIANT", ""))
+    def setParameters(self, parameters: dict[str | None, typing.Any]) -> None:  # ty: ignore[invalid-explicit-override]
+        self.config_file_widget.setFilePath(parameters.get("CONFIG_PATH") or "")
 
-        data_source = parameters.get("DATA_SOURCE", "")
+        style_variant = parameters.get("STYLE_VARIANT") or ""
+        variant_index = self.style_variant_combo_box.findData(style_variant)
+        self.style_variant_combo_box.setCurrentIndex(
+            variant_index if variant_index != -1 else 0
+        )
+        data_source = parameters.get("DATA_SOURCE") or ""
         data_source_index = self.data_source_combo_box.findText(data_source)
         if data_source_index != -1:
             self.data_source_combo_box.setCurrentIndex(data_source_index)
-        else:
+        elif data_source:
             self.data_source_combo_box.setCurrentText(CUSTOM_GPKG_LABEL)
+            self.geopackage_file_widget.setFilePath(data_source)
 
     @typing.override
     def createProcessingParameters(
@@ -129,14 +128,14 @@ class CreateProjectPanelWidget(
         try:
             return {
                 "CONFIG_PATH": self.config_file_widget.filePath(),
-                "STYLE_VARIANT": self.style_variant_combo_box.currentText(),
+                "STYLE_VARIANT": self.style_variant_combo_box.currentData(),
                 "DATA_SOURCE": self._get_current_data_source(),
             }
         except Exception as e:
             msg = f"Invalid parameters: {e}"
             raise QgsProcessingException(msg) from e
 
-    def createAndValidateParameters(  # noqa:, N802
+    def createAndValidateParameters(  # noqa: N802
         self,
         flags: object = None,  # Typing workaround for qgis 3 / 4 compatibility
     ) -> tuple[dict[str, typing.Any], list[typing.Any]]:

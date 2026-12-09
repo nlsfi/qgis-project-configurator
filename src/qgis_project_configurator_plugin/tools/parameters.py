@@ -33,7 +33,7 @@ class CreateProjectParams:
     """Parameters for creating a project."""
 
     config_path: Path
-    style_variant: str
+    style_variant: str | None
     data_source: Path | str
 
 
