@@ -23,14 +23,16 @@ from unittest.mock import MagicMock
 import pytest
 from pytest_mock import MockerFixture
 from qgis.core import (
-    QgsMapLayer,
     QgsMarkerSymbol,
     QgsSingleSymbolRenderer,
     QgsVectorLayer,
 )
 from qgis.PyQt.QtGui import QColor
 
-from qgis_project_configurator.models import LAYER_STYLE_FILE_PROPERTY
+from qgis_project_configurator.models import (
+    DEFAULT_STYLE_CATEGORIES,
+    LAYER_STYLE_FILE_PROPERTY,
+)
 from qgis_project_configurator.styles import export_layer_styles, save_style
 
 MODULE = "qgis_project_configurator.styles"
@@ -75,11 +77,8 @@ class TestSaveStyle:
         style_file = tmp_path / "layer_style.qml"
 
         assert save_style(mock_layer, style_file) is False
-        expected_categories = (
-            QgsMapLayer.StyleCategory.Symbology | QgsMapLayer.StyleCategory.Labeling
-        )
         mock_layer.saveNamedStyle.assert_called_once_with(
-            str(style_file), expected_categories
+            uri=str(style_file), categories=DEFAULT_STYLE_CATEGORIES
         )
 
 

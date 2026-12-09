@@ -40,10 +40,18 @@ def save_style(
     """Save layer style to file."""
     style_path.parent.mkdir(parents=True, exist_ok=True)
     _msg, style_saved = layer.saveNamedStyle(
-        str(style_path),
-        typing.cast("QgsMapLayer.StyleCategory", categories),
+        uri=str(style_path),
+        categories=typing.cast("QgsMapLayer.StyleCategory", categories),
     )
     return style_saved
+
+
+def get_layer_style_path(layer: QgsMapLayer) -> Path | None:
+    """Read a layer's style file property."""
+    raw_style_path = layer.customProperty(LAYER_STYLE_FILE_PROPERTY)
+    style_path = str(raw_style_path).strip() if raw_style_path else ""
+    is_exportable = bool(style_path)
+    return Path(style_path) if is_exportable else None
 
 
 def export_layer_styles(
@@ -52,12 +60,10 @@ def export_layer_styles(
 ) -> None:
     """Export styles for the given layers using their stored QML file property."""
     for layer in layers:
-        raw_path = layer.customProperty(LAYER_STYLE_FILE_PROPERTY)
-        if not raw_path or not isinstance(raw_path, str):
+        style_path = get_layer_style_path(layer)
+        if style_path is None:
             LOGGER.error("No style file configured for layer %s", layer.name())
             continue
-
-        style_path = Path(raw_path)
         if save_style(layer, style_path, categories):
             LOGGER.info("Saved style for %s to path %s", layer.name(), style_path)
         else:
