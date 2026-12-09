@@ -72,9 +72,7 @@ class Plugin:
             iface.mainWindow(),
         )
         self.create_project_action.triggered.connect(
-            lambda: execAlgorithmDialog(
-                "qgisprojectconfigurator:create-visualization-project"
-            )
+            lambda: execAlgorithmDialog("qgisprojectconfigurator:create-project")
         )
 
         self.export_styles_action = QAction(
