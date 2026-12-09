@@ -68,7 +68,9 @@ class CreateProjectAlgorithm(QgsProcessingAlgorithm):
     ) -> None:
         parameters = [
             QgsProcessingParameterFile(self.CONFIG_PATH, "Configuration file path"),
-            QgsProcessingParameterString(self.STYLE_VARIANT, "Style variant"),
+            QgsProcessingParameterString(
+                self.STYLE_VARIANT, "Style variant", optional=True
+            ),
             QgsProcessingParameterString(self.DATA_SOURCE, "Data Source"),
         ]
         for parameter in parameters:
@@ -86,14 +88,15 @@ class CreateProjectAlgorithm(QgsProcessingAlgorithm):
         self, parameters: dict[typing.Any, typing.Any], context: "QgsProcessingContext"
     ) -> CreateProjectParams:
         data_source = self.parameterAsString(parameters, self.DATA_SOURCE, context)
-        if Path(data_source).exists():
+        if data_source and Path(data_source).is_file():
             data_source = Path(data_source)
         return CreateProjectParams(
             config_path=Path(
                 self.parameterAsFile(parameters, self.CONFIG_PATH, context)
             ),
-            style_variant=self.parameterAsString(
-                parameters, self.STYLE_VARIANT, context
+            style_variant=(
+                self.parameterAsString(parameters, self.STYLE_VARIANT, context).strip()
+                or None
             ),
             data_source=data_source,
         )
@@ -206,9 +209,9 @@ class CreateProjectAlgorithm(QgsProcessingAlgorithm):
             "<p>This tool creates a QGIS project from a map configuration. Parameters:</p>"  # noqa: E501
             "<ul>"
             "<li><b>Configuration file</b>: Select the map configuration yaml.</li>"
-            "<li><b>Style variant</b>: </li>"
             "<li><b>Data source</b>: Select the datasource from the options defined in the configuration file. The datasource could be overridden with a custom geopackage.</li>"  # noqa: E501
             '<li><b>Geopackage</b>: Custom geopackage used as a data source. "Custom geopackage" must be selected as a Data source. Optional if predefined data source is used</li>'  # noqa: E501
+            "<li><b>Style variant</b> [optional]: Select a style variant defined in the configuration file, or leave on Default to use default layer styles for all layers.</li>"  # noqa: E501
             "</ul>"
         )
 
