@@ -56,11 +56,11 @@ class CreateProjectAlgorithm(QgsProcessingAlgorithm):
         super().__init__()
 
     def name(self) -> str:  # noqa: D102
-        return "create-visualization-project"
+        return "create-project"
 
     @typing.override
     def displayName(self) -> str:
-        return "Create a visualization project"
+        return "Create project"
 
     @typing.override
     def initAlgorithm(

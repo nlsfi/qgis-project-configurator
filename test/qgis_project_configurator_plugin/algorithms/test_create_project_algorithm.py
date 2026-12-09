@@ -63,8 +63,8 @@ def _patch_algorithm_params(
 
 class TestAlgorithmMetadataAndParameters:
     def test_algorithm_metadata(self, algorithm: CreateProjectAlgorithm) -> None:
-        assert algorithm.name() == "create-visualization-project"
-        assert algorithm.displayName() == "Create a visualization project"
+        assert algorithm.name() == "create-project"
+        assert algorithm.displayName() == "Create project"
         assert algorithm.flags() == Qgis.ProcessingAlgorithmFlag.CanCancel
 
         new_instance = algorithm.createInstance()
