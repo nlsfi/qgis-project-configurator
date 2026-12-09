@@ -40,10 +40,8 @@ from qgis.PyQt.QtWidgets import (
 )
 from qgis.utils import iface as utils_iface
 
-from qgis_project_configurator.models import (
-    LAYER_STYLE_FILE_PROPERTY,
-    StyleCategoryFlags,
-)
+from qgis_project_configurator.api import get_layer_style_path
+from qgis_project_configurator.models import StyleCategoryFlags
 from qgis_project_configurator_plugin.tools.parameters import ExportStylesParams
 
 if typing.TYPE_CHECKING:
@@ -179,20 +177,21 @@ class ExportStylesDialog(QDialog):
         self.layers_table.setRowCount(len(self._layers))
         for row, layer in enumerate(self._layers):
             self._layers_in_table.append(layer)
-            raw_style_path = layer.customProperty(LAYER_STYLE_FILE_PROPERTY)
-            style_path = str(raw_style_path).strip() if raw_style_path else ""
-            is_exportable = bool(style_path)
-
+            style_path = get_layer_style_path(layer)
+            style_path_text = (
+                str(style_path)
+                if style_path is not None
+                else "No configured style path"
+            )
             name_item = QTableWidgetItem(layer.name())
-            path_text = style_path if is_exportable else "No configured style path"
-            path_item = QTableWidgetItem(path_text)
-            if is_exportable:
+            path_item = QTableWidgetItem(style_path_text)
+            if style_path is not None:
                 name_item.setFlags(
                     Qt.ItemFlag.ItemIsEnabled | Qt.ItemFlag.ItemIsUserCheckable
                 )
                 name_item.setCheckState(Qt.CheckState.Checked)
                 path_item.setFlags(Qt.ItemFlag.ItemIsEnabled)
-                path_item.setToolTip(style_path)
+                path_item.setToolTip(style_path_text)
             else:
                 name_item.setFlags(Qt.ItemFlag.NoItemFlags)
                 name_item.setCheckState(Qt.CheckState.Unchecked)
