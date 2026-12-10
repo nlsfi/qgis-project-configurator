@@ -22,7 +22,7 @@ from pathlib import Path
 from qgis.core import (
     QgsProcessingException,  # ty: ignore[unused-ignore-comment, unresolved-import]
 )
-from qgis.gui import QgsFileWidget, QgsPanelWidget, QgsProcessingParametersGenerator
+from qgis.gui import QgsFileWidget, QgsPanelWidget
 from qgis.PyQt.QtWidgets import QComboBox, QFormLayout, QLabel, QWidget
 
 from qgis_project_configurator.api import load_config
@@ -31,12 +31,18 @@ CUSTOM_GPKG_LABEL = "Custom Geopackage"
 DEFAULT_STYLE_VARIANT_LABEL = "Default"
 
 
-class CreateProjectPanelWidget(QgsPanelWidget, QgsProcessingParametersGenerator):
-    """Widget for creating project."""
+class CreateProjectPanelWidget(QgsPanelWidget):
+    """Parameters panel widget for the Create Project processing dialog.
+
+    Note: Does not inherit from QgsProcessingParametersGenerator to
+    avoid PyQt/SIP dual-C++-base wrapper corruption. QGIS Processing
+    invokes `setParameters`, `createProcessingParameters`, and
+    `createAndValidateParameters` via duck-typing, so those are implemented here
+    as "normal" methods instead of overrides.
+    """
 
     def __init__(self, parent: QWidget | None = None) -> None:
-        QgsPanelWidget.__init__(self, parent)
-        QgsProcessingParametersGenerator.__init__(self)
+        super().__init__(parent)
 
         self.config: dict[str, typing.Any] | None = None
 
@@ -103,8 +109,11 @@ class CreateProjectPanelWidget(QgsPanelWidget, QgsProcessingParametersGenerator)
         for variant in style_variants:
             self.style_variant_combo_box.addItem(variant, variant)
 
-    @typing.override
-    def setParameters(self, parameters: dict[str | None, typing.Any]) -> None:  # ty: ignore[invalid-explicit-override]
+    def setParameters(self, parameters: dict[str | None, typing.Any]) -> None:  # noqa: N802
+        """Populate widget state from Processing history or pre-filled parameters.
+
+        Duck-typed hook called by QGIS Processing's AlgorithmDialog / AlgorithmWidget.
+        """
         self.config_file_widget.setFilePath(parameters.get("CONFIG_PATH") or "")
 
         style_variant = parameters.get("STYLE_VARIANT") or ""
@@ -120,15 +129,19 @@ class CreateProjectPanelWidget(QgsPanelWidget, QgsProcessingParametersGenerator)
             self.data_source_combo_box.setCurrentText(CUSTOM_GPKG_LABEL)
             self.geopackage_file_widget.setFilePath(data_source)
 
-    @typing.override
-    def createProcessingParameters(
+    def createProcessingParameters(  # noqa: N802
         self,
-        flags: object = None,  # Typing workaround for qgis 3 / 4 compatibility
+        flags: object = None,  # noqa: ARG002 - QGIS 3 / 4 compatibility
     ) -> dict[str, typing.Any]:
+        """Collect current widget values into a Processing parameter dictionary.
+
+        Duck-typed hook matching QgsProcessingParametersGenerator, called by
+        QGIS 3.x / 4.0-4.2 AlgorithmDialog when executing the algorithm.
+        """
         try:
             return {
                 "CONFIG_PATH": self.config_file_widget.filePath(),
-                "STYLE_VARIANT": self.style_variant_combo_box.currentData(),
+                "STYLE_VARIANT": self.style_variant_combo_box.currentData() or "",
                 "DATA_SOURCE": self._get_current_data_source(),
             }
         except Exception as e:
@@ -137,7 +150,10 @@ class CreateProjectPanelWidget(QgsPanelWidget, QgsProcessingParametersGenerator)
 
     def createAndValidateParameters(  # noqa: N802
         self,
-        flags: object = None,  # Typing workaround for qgis 3 / 4 compatibility
+        flags: object = None,
     ) -> tuple[dict[str, typing.Any], list[typing.Any]]:
-        """QGIS 4.4+ hook called by AlgorithmWidget.runAlgorithm()."""
+        """Collect parameters and validation errors for QGIS 4.4+ execution.
+
+        Duck-typed hook called by QGIS 4.4+ AlgorithmWidget.runAlgorithm().
+        """
         return self.createProcessingParameters(flags), []
