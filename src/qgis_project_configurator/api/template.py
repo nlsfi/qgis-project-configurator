@@ -29,7 +29,11 @@ from qgis.core import (
     QgsProject,
 )
 
-from qgis_project_configurator.models import ConfigStyle
+from qgis_project_configurator.models import (
+    DEFAULT_STYLE_CATEGORIES,
+    ConfigStyle,
+    StyleCategoryFlags,
+)
 from qgis_project_configurator.styles import save_style
 
 
@@ -41,11 +45,12 @@ class _StyleFolderConfig:
     relative: Path
 
 
-def create_configuration_template(
+def create_configuration_template(  # noqa: PLR0913
     project: QgsProject,
     output_file: Path,
     *,
     style_folder: Path | None = None,
+    style_categories: StyleCategoryFlags = DEFAULT_STYLE_CATEGORIES,
     config_style: ConfigStyle = ConfigStyle.DEFAULT,
     feedback: QgsProcessingFeedback | None = None,
 ) -> dict:
@@ -76,7 +81,11 @@ def create_configuration_template(
         "layer_tree": [
             config
             for node in layer_tree.children()
-            if (config := _tree_node_to_config(node, style_folder_config, feedback))
+            if (
+                config := _tree_node_to_config(
+                    node, style_folder_config, style_categories, feedback
+                )
+            )
             is not None
         ],
         "style_variants": [],
@@ -99,6 +108,7 @@ def _embedded_node_to_config(node: QgsLayerTreeNode) -> dict[str, Any]:
 def _group_node_to_config(
     node: QgsLayerTreeNode,
     style_folder_config: _StyleFolderConfig | None,
+    style_categories: StyleCategoryFlags,
     feedback: QgsProcessingFeedback,
 ) -> dict[str, Any]:
     return {
@@ -106,7 +116,11 @@ def _group_node_to_config(
         "children": [
             config
             for n in node.children()
-            if (config := _tree_node_to_config(n, style_folder_config, feedback))
+            if (
+                config := _tree_node_to_config(
+                    n, style_folder_config, style_categories, feedback
+                )
+            )
             is not None
         ],
     }
@@ -115,6 +129,7 @@ def _group_node_to_config(
 def _layer_node_to_config(
     node: QgsLayerTreeLayer,
     style_folder_config: _StyleFolderConfig | None,
+    style_categories: StyleCategoryFlags,
     feedback: QgsProcessingFeedback,
 ) -> dict[str, str] | None:
     layer = node.layer()
@@ -129,7 +144,7 @@ def _layer_node_to_config(
     if style_folder_config:
         style_filename = f"{layer.name()}.qml"
         style_save_success = save_style(
-            layer, style_folder_config.absolute / style_filename
+            layer, style_folder_config.absolute / style_filename, style_categories
         )
         if style_save_success:
             posix_path = Path(style_folder_config.relative / style_filename).as_posix()
@@ -161,18 +176,23 @@ def _layer_node_to_config(
 def _tree_node_to_config(
     node: QgsLayerTreeNode,
     style_folder_config: _StyleFolderConfig | None,
+    style_categories: StyleCategoryFlags,
     feedback: QgsProcessingFeedback,
 ) -> dict | None:
     if node.nodeType() == QgsLayerTreeNode.NodeType.NodeGroup:
         if node.customProperty("embedded") == 1:
             return _embedded_node_to_config(node)
-        return _group_node_to_config(node, style_folder_config, feedback)
+        return _group_node_to_config(
+            node, style_folder_config, style_categories, feedback
+        )
     if isinstance(
         node, QgsLayerTreeLayer
     ):  # same as node.nodeType() == QgsLayerTreeNode.NodeType.NodeLayer:
         if node.customProperty("embedded") == 1:
             return None  # Are there actually any single embedded layers?
-        return _layer_node_to_config(node, style_folder_config, feedback)
+        return _layer_node_to_config(
+            node, style_folder_config, style_categories, feedback
+        )
 
     return None
 

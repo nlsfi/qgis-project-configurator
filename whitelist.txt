@@ -18,6 +18,7 @@ dicts
 divmod
 dom
 dropdown
+enums
 epsg
 fid
 fids
