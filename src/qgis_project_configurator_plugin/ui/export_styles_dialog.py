@@ -116,13 +116,14 @@ class ExportStylesDialog(QDialog):
         *,
         layers: Sequence[QgsMapLayer] | None = None,
     ) -> None:
-        super().__init__(parent)
-        self.setWindowTitle("Export Layer Styles")
-        self.resize(660, 440)
-
         self._layers = (
             list(layers) if layers is not None else _get_iface_selected_layers()
         )
+        super().__init__(parent)
+
+        self.setWindowTitle("Export Layer Styles")
+        self.resize(660, 440)
+
         self._layers_in_table: list[QgsMapLayer] = []
         self._category_checkboxes: list[tuple[QCheckBox, StyleCategoryFlags]] = []
 
