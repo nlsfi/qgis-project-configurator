@@ -3,6 +3,9 @@
 ## Unreleased
 
 - Support coordinates and epsg codes as numbers in configuration files
+- Support selecting style categories in style export and template creation
+- Support using default styles for project creation in plugin UI
+- Update algorithm naming and metadata
 
 ## 1.2.1 - 2026-10-22
 
