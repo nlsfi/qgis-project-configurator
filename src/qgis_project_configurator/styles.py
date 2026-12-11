@@ -16,7 +16,6 @@
 # You should have received a copy of the GNU General Public License
 # along with QGIS Project Configurator.  If not, see <https://www.gnu.org/licenses/>.
 
-import logging
 import typing
 from collections.abc import Sequence
 from pathlib import Path
@@ -27,9 +26,8 @@ from qgis_project_configurator.models import (
     DEFAULT_STYLE_CATEGORIES,
     LAYER_STYLE_FILE_PROPERTY,
     StyleCategoryFlags,
+    StyleExportResult,
 )
-
-LOGGER = logging.getLogger(__name__)
 
 
 def save_style(
@@ -57,14 +55,23 @@ def get_layer_style_path(layer: QgsMapLayer) -> Path | None:
 def export_layer_styles(
     layers: Sequence[QgsMapLayer],
     categories: StyleCategoryFlags = DEFAULT_STYLE_CATEGORIES,
-) -> None:
+) -> StyleExportResult:
     """Export styles for the given layers using their stored QML file property."""
+    exported: list[str] = []
+    failed: dict[str, str] = {}
+
     for layer in layers:
+        layer_name = layer.name()
         style_path = get_layer_style_path(layer)
         if style_path is None:
-            LOGGER.error("No style file configured for layer %s", layer.name())
+            failed[layer_name] = f"No style file configured for layer '{layer_name}'."
             continue
+
         if save_style(layer, style_path, categories):
-            LOGGER.info("Saved style for %s to path %s", layer.name(), style_path)
+            exported.append(layer_name)
         else:
-            LOGGER.error("Failed to save style for %s (%s)", layer.name(), style_path)
+            failed[layer_name] = (
+                f"Failed to save style for '{layer_name}' to '{style_path}'."
+            )
+
+    return StyleExportResult(exported_layers=exported, failed_layers=failed)

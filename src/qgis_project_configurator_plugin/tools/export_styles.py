@@ -18,9 +18,12 @@
 
 import typing
 
+from qgis.PyQt.QtWidgets import QDialog
 from qgis.utils import iface as utils_iface
+from qgis_plugin_tools.tools.messages import MsgBar
 
 from qgis_project_configurator.api import export_layer_styles
+from qgis_project_configurator.models import StyleExportResult
 from qgis_project_configurator_plugin.ui.export_styles_dialog import ExportStylesDialog
 
 if typing.TYPE_CHECKING:
@@ -29,15 +32,38 @@ if typing.TYPE_CHECKING:
 iface = typing.cast("QgisInterface", utils_iface)
 
 
-def export_styles() -> None:  # noqa: D103
-    main_window = iface.mainWindow()
-    if main_window is None:
-        msg = "Cannot access main window"
-        raise RuntimeError(msg)
-    export_styles_dialog = ExportStylesDialog(iface.mainWindow())
+def _notify_export_result(result: StyleExportResult) -> None:
+    exported_count = len(result.exported_layers)
+    failure_details = "\n".join(result.failed_layers.values())
 
-    if export_styles_dialog.exec():
-        params = export_styles_dialog.get_params()
-        export_layer_styles(
-            layers=params.selected_layers, categories=params.style_categories
+    if exported_count > 0 and not result.failed_layers:
+        noun = "layer" if exported_count == 1 else "layers"
+        MsgBar.info(
+            f"Exported styles for {exported_count} {noun}.",
+            success=True,
         )
+    elif exported_count > 0 and result.failed_layers:
+        failed_count = len(result.failed_layers)
+        MsgBar.warning(
+            f"Exported {exported_count} style(s), failed for {failed_count} layer(s).",
+            details=failure_details,
+        )
+    elif result.failed_layers:
+        MsgBar.error(
+            "Failed to export layer styles.",
+            details=failure_details,
+        )
+
+
+def export_styles() -> None:
+    """Open the export dialog and write styles for selected layers."""
+    dialog = ExportStylesDialog(iface.mainWindow())
+    if dialog.exec() != QDialog.DialogCode.Accepted:
+        return
+
+    params = dialog.get_params()
+    result = export_layer_styles(
+        layers=params.selected_layers,
+        categories=params.style_categories,
+    )
+    _notify_export_result(result)

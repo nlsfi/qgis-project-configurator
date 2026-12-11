@@ -18,11 +18,11 @@
 
 from typing import TYPE_CHECKING
 
-import pytest
 from pytest_mock import MockerFixture
 from qgis.core import QgsMapLayer, QgsVectorLayer
 from qgis.PyQt.QtWidgets import QDialog
 
+from qgis_project_configurator.models import StyleExportResult
 from qgis_project_configurator_plugin.tools.export_styles import export_styles
 from qgis_project_configurator_plugin.tools.parameters import ExportStylesParams
 
@@ -33,20 +33,27 @@ MODULE = "qgis_project_configurator_plugin.tools.export_styles"
 
 
 class TestExportStylesTool:
-    def test_raises_when_main_window_is_unavailable(
+    def test_does_not_export_when_dialog_rejected(
         self,
         mocker: MockerFixture,
         qgis_iface: "QgisInterface",
     ) -> None:
-        mocker.patch.object(qgis_iface, "mainWindow", return_value=None)
+        mock_dialog_cls = mocker.patch(f"{MODULE}.ExportStylesDialog")
+        mock_dialog_cls.return_value.exec.return_value = QDialog.DialogCode.Rejected
+        mock_export = mocker.patch(f"{MODULE}.export_layer_styles")
+        mock_msg_bar = mocker.patch(f"{MODULE}.MsgBar")
 
-        with pytest.raises(RuntimeError, match="Cannot access main window"):
-            export_styles()
+        export_styles()
 
-    def test_exports_selected_layers_when_dialog_accepted(
+        mock_dialog_cls.assert_called_once_with(qgis_iface.mainWindow())
+        mock_export.assert_not_called()
+        mock_msg_bar.info.assert_not_called()
+        mock_msg_bar.warning.assert_not_called()
+        mock_msg_bar.error.assert_not_called()
+
+    def test_displays_success_message_when_all_layers_exported(
         self,
         mocker: MockerFixture,
-        qgis_iface: "QgisInterface",
     ) -> None:
         layer = QgsVectorLayer("Point?crs=epsg:4326", "roads", "memory")
         categories = (
@@ -59,25 +66,76 @@ class TestExportStylesTool:
             selected_layers=[layer],
             style_categories=categories,
         )
-        mock_export = mocker.patch(f"{MODULE}.export_layer_styles")
+        mock_export = mocker.patch(
+            f"{MODULE}.export_layer_styles",
+            return_value=StyleExportResult(exported_layers=["roads"], failed_layers={}),
+        )
+        mock_msg_bar = mocker.patch(f"{MODULE}.MsgBar")
 
         export_styles()
 
-        mock_dialog_cls.assert_called_once_with(qgis_iface.mainWindow())
         mock_export.assert_called_once_with(
             layers=[layer],
             categories=categories,
         )
+        mock_msg_bar.info.assert_called_once_with(
+            "Exported styles for 1 layer.",
+            success=True,
+        )
 
-    def test_does_not_export_when_dialog_cancelled(
+    def test_displays_warning_with_details_on_partial_failure(
         self,
         mocker: MockerFixture,
     ) -> None:
         mock_dialog_cls = mocker.patch(f"{MODULE}.ExportStylesDialog")
-        mock_dialog_cls.return_value.exec.return_value = QDialog.DialogCode.Rejected
-        mock_export = mocker.patch(f"{MODULE}.export_layer_styles")
+        mock_dialog = mock_dialog_cls.return_value
+        mock_dialog.exec.return_value = QDialog.DialogCode.Accepted
+        mock_dialog.get_params.return_value = ExportStylesParams(
+            selected_layers=[],
+            style_categories=QgsMapLayer.StyleCategory.Symbology,
+        )
+        mocker.patch(
+            f"{MODULE}.export_layer_styles",
+            return_value=StyleExportResult(
+                exported_layers=["roads"],
+                failed_layers={"buildings": "Failed to save style for 'buildings'."},
+            ),
+        )
+        mock_msg_bar = mocker.patch(f"{MODULE}.MsgBar")
 
         export_styles()
 
-        mock_dialog_cls.return_value.get_params.assert_not_called()
-        mock_export.assert_not_called()
+        mock_msg_bar.warning.assert_called_once_with(
+            "Exported 1 style(s), failed for 1 layer(s).",
+            details="Failed to save style for 'buildings'.",
+        )
+
+    def test_displays_error_with_details_when_all_exports_fail(
+        self,
+        mocker: MockerFixture,
+    ) -> None:
+        mock_dialog_cls = mocker.patch(f"{MODULE}.ExportStylesDialog")
+        mock_dialog = mock_dialog_cls.return_value
+        mock_dialog.exec.return_value = QDialog.DialogCode.Accepted
+        mock_dialog.get_params.return_value = ExportStylesParams(
+            selected_layers=[],
+            style_categories=QgsMapLayer.StyleCategory.Symbology,
+        )
+        mocker.patch(
+            f"{MODULE}.export_layer_styles",
+            return_value=StyleExportResult(
+                exported_layers=[],
+                failed_layers={
+                    "roads": "Reason A",
+                    "buildings": "Reason B",
+                },
+            ),
+        )
+        mock_msg_bar = mocker.patch(f"{MODULE}.MsgBar")
+
+        export_styles()
+
+        mock_msg_bar.error.assert_called_once_with(
+            "Failed to export layer styles.",
+            details="Reason A\nReason B",
+        )
