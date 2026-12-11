@@ -168,3 +168,11 @@ StyleCategoryFlags = QgsMapLayer.StyleCategory | int
 DEFAULT_STYLE_CATEGORIES = (
     QgsMapLayer.StyleCategory.Symbology | QgsMapLayer.StyleCategory.Labeling
 )
+
+
+@dataclass(frozen=True)
+class StyleExportResult:
+    """Outcome of a layer style export."""
+
+    exported_layers: list[str]
+    failed_layers: dict[str, str]  # layer_name -> error reason
