@@ -124,7 +124,7 @@ class ExportStylesDialog(QDialog):
         self.setWindowTitle("Export Layer Styles")
         self.resize(660, 440)
 
-        self._layers_in_table: list[QgsMapLayer] = []
+        self._exportable_layers: list[QgsMapLayer] = []
         self._category_checkboxes: list[tuple[QCheckBox, StyleCategoryFlags]] = []
 
         self.layers_table = self._create_layers_table()
@@ -143,7 +143,6 @@ class ExportStylesDialog(QDialog):
         layout.addWidget(self.button_box)
 
         self._populate_layers_table()
-        self.layers_table.itemChanged.connect(self._update_ok_button_state)
         self._update_ok_button_state()
 
     def _create_layers_table(self) -> QTableWidget:
@@ -177,37 +176,24 @@ class ExportStylesDialog(QDialog):
     def _populate_layers_table(self) -> None:
         self.layers_table.setRowCount(len(self._layers))
         for row, layer in enumerate(self._layers):
-            self._layers_in_table.append(layer)
             style_path = get_layer_style_path(layer)
-            style_path_text = (
-                str(style_path)
-                if style_path is not None
-                else "No configured style path"
-            )
-            name_item = QTableWidgetItem(layer.name())
-            path_item = QTableWidgetItem(style_path_text)
             if style_path is not None:
-                name_item.setFlags(
-                    Qt.ItemFlag.ItemIsEnabled | Qt.ItemFlag.ItemIsUserCheckable
-                )
-                name_item.setCheckState(Qt.CheckState.Checked)
-                path_item.setFlags(Qt.ItemFlag.ItemIsEnabled)
-                path_item.setToolTip(style_path_text)
+                self._exportable_layers.append(layer)
+                style_path_text = str(style_path)
+                item_flags = Qt.ItemFlag.ItemIsEnabled
             else:
-                name_item.setFlags(Qt.ItemFlag.NoItemFlags)
-                name_item.setCheckState(Qt.CheckState.Unchecked)
-                path_item.setFlags(Qt.ItemFlag.NoItemFlags)
+                style_path_text = "No configured style path"
+                item_flags = Qt.ItemFlag.NoItemFlags
+
+            name_item = QTableWidgetItem(layer.name())
+            name_item.setFlags(item_flags)
+            path_item = QTableWidgetItem(style_path_text)
+            path_item.setFlags(item_flags)
+            if style_path is not None:
+                path_item.setToolTip(style_path_text)
 
             self.layers_table.setItem(row, 0, name_item)
             self.layers_table.setItem(row, 1, path_item)
-
-    def _selected_exportable_layers(self) -> list[QgsMapLayer]:
-        selected: list[QgsMapLayer] = []
-        for row, layer in enumerate(self._layers_in_table):
-            item = self.layers_table.item(row, 0)
-            if item is not None and item.checkState() == Qt.CheckState.Checked:
-                selected.append(layer)
-        return selected
 
     def _selected_style_categories(self) -> StyleCategoryFlags | None:
         checked_flags = [
@@ -226,17 +212,17 @@ class ExportStylesDialog(QDialog):
         if ok_button is None:
             return
         can_export = (
-            len(self._selected_exportable_layers()) >= 1
+            len(self._exportable_layers) > 0
             and self._selected_style_categories() is not None
         )
         ok_button.setEnabled(can_export)
 
     def get_params(self) -> ExportStylesParams:
-        """Return the checked layers and combined style categories."""
+        """Return exportable layers and combined style categories."""
         categories = self._selected_style_categories()
         if categories is None:
             categories = QgsMapLayer.StyleCategory.AllStyleCategories
         return ExportStylesParams(
-            selected_layers=self._selected_exportable_layers(),
+            selected_layers=self._exportable_layers,
             style_categories=categories,
         )

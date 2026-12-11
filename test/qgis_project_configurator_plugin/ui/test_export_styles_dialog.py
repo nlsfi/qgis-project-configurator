@@ -72,43 +72,26 @@ class TestExportStylesDialogLayersTable:
         qtbot.addWidget(dialog)
 
         assert dialog.layers_table.rowCount() == 2
+        assert dialog.get_params().selected_layers == [configured]
 
         roads_name = dialog.layers_table.item(0, 0)
         roads_path = dialog.layers_table.item(0, 1)
         assert roads_name is not None
         assert roads_path is not None
         assert roads_name.text() == "roads"
-        assert roads_name.checkState() == Qt.CheckState.Checked
-        assert bool(roads_name.flags() & Qt.ItemFlag.ItemIsEnabled)
-        assert bool(roads_name.flags() & Qt.ItemFlag.ItemIsUserCheckable)
+        assert roads_name.flags() == Qt.ItemFlag.ItemIsEnabled
         assert roads_path.text() == str(roads_style)
         assert roads_path.toolTip() == str(roads_style)
+        assert roads_path.flags() == Qt.ItemFlag.ItemIsEnabled
 
         notes_name = dialog.layers_table.item(1, 0)
         notes_path = dialog.layers_table.item(1, 1)
         assert notes_name is not None
         assert notes_path is not None
         assert notes_name.text() == "temp_notes"
-        assert notes_name.checkState() == Qt.CheckState.Unchecked
         assert notes_name.flags() == Qt.ItemFlag.NoItemFlags
         assert notes_path.text() == "No configured style path"
-
-    def test_unchecking_layer_excludes_it_from_params(
-        self,
-        tmp_path: Path,
-        qtbot: "QtBot",
-    ) -> None:
-        roads = _make_layer("roads", tmp_path / "roads.qml")
-        buildings = _make_layer("buildings", tmp_path / "buildings.qml")
-
-        dialog = ExportStylesDialog(layers=[roads, buildings])
-        qtbot.addWidget(dialog)
-
-        roads_item = dialog.layers_table.item(0, 0)
-        assert roads_item is not None
-        roads_item.setCheckState(Qt.CheckState.Unchecked)
-
-        assert dialog.get_params().selected_layers == [buildings]
+        assert notes_path.flags() == Qt.ItemFlag.NoItemFlags
 
 
 class TestExportStylesDialogCategoriesAndValidation:
@@ -125,7 +108,7 @@ class TestExportStylesDialogCategoriesAndValidation:
             selected_layers=[roads],
             style_categories=DEFAULT_STYLE_CATEGORIES,
         )
-        assert _ok_button(dialog).isEnabled() is True
+        assert _ok_button(dialog).isEnabled()
 
     def test_combines_checked_category_flags(
         self,
@@ -172,9 +155,9 @@ class TestExportStylesDialogCategoriesAndValidation:
         dialog = ExportStylesDialog(layers=[unconfigured])
         qtbot.addWidget(dialog)
 
-        assert _ok_button(dialog).isEnabled() is False
+        assert not _ok_button(dialog).isEnabled()
 
-    def test_disables_ok_when_all_layers_unchecked_and_reenables_when_checked(
+    def test_disables_ok_when_all_categories_unchecked_and_reenables_when_checked(
         self,
         tmp_path: Path,
         qtbot: "QtBot",
@@ -183,28 +166,14 @@ class TestExportStylesDialogCategoriesAndValidation:
         dialog = ExportStylesDialog(layers=[roads])
         qtbot.addWidget(dialog)
 
-        roads_item = dialog.layers_table.item(0, 0)
-        assert roads_item is not None
-
-        roads_item.setCheckState(Qt.CheckState.Unchecked)
-        assert _ok_button(dialog).isEnabled() is False
-
-        roads_item.setCheckState(Qt.CheckState.Checked)
-        assert _ok_button(dialog).isEnabled() is True
-
-    def test_disables_ok_when_all_categories_unchecked(
-        self,
-        tmp_path: Path,
-        qtbot: "QtBot",
-    ) -> None:
-        roads = _make_layer("roads", tmp_path / "roads.qml")
-        dialog = ExportStylesDialog(layers=[roads])
-        qtbot.addWidget(dialog)
-
-        for checkbox in _checkboxes_by_label(dialog).values():
+        checkboxes = _checkboxes_by_label(dialog)
+        for checkbox in checkboxes.values():
             checkbox.setChecked(False)
 
-        assert _ok_button(dialog).isEnabled() is False
+        assert not _ok_button(dialog).isEnabled()
+
+        checkboxes["Symbology"].setChecked(True)
+        assert _ok_button(dialog).isEnabled()
 
 
 class TestExportStylesDialogIfaceFallback:
