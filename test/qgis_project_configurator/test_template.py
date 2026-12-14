@@ -32,7 +32,7 @@ from qgis.core import (
 from qgis_project_configurator.api import create_configuration_template
 from qgis_project_configurator.models import ConfigStyle
 
-MODULE = "qgis_project_configurator.api.template"
+MODULE = "qgis_project_configurator.template"
 
 
 def _create_mock_group(

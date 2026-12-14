@@ -38,8 +38,28 @@ from qgis_project_configurator.models import (
     Scale,
     VectorLayer,
 )
+from qgis_project_configurator.yaml_utils import load_config
 
 LOGGER = logging.getLogger(__name__)
+
+
+def compile_config(
+    config_path: Path,
+    data_source: str | Path,
+    *,
+    style_variant: str | None = None,
+    project_dir: Path | None = None,
+) -> CompiledConfig:
+    """Load and compile a YAML project configuration."""
+    raw_config = load_config(config_path)
+    # TODO: add explicit config parsing / validation step
+    return ConfigCompiler(
+        raw_config=raw_config,
+        config_path=config_path,
+        data_source=data_source,
+        style_variant=style_variant,
+        project_dir=project_dir,
+    ).compile()
 
 
 def _merge_dicts(defaults: dict, override: dict) -> dict:
