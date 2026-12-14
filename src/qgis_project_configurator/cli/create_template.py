@@ -15,15 +15,20 @@
 #
 # You should have received a copy of the GNU General Public License
 # along with QGIS Project Configurator.  If not, see <https://www.gnu.org/licenses/>.
+
 import argparse
 from pathlib import Path
 from typing import Protocol
 
 from qgis.core import QgsProject
 
-from qgis_project_configurator.api import create_configuration_template
+from qgis_project_configurator.api import (
+    extract_configuration_template,
+    format_template_yaml,
+    write_configuration_template,
+)
 from qgis_project_configurator.cli.cli_utils import LoggingProcessingFeedback, run_qgis
-from qgis_project_configurator.models import ConfigStyle
+from qgis_project_configurator.models import ConfigStyle, TemplatePlan
 
 
 class CreateTemplateArgs(Protocol):
@@ -33,6 +38,7 @@ class CreateTemplateArgs(Protocol):
     config: Path
     style_directory: Path | None
     compact: bool
+    dry_run: bool
 
 
 def setup_parser(subparsers: argparse._SubParsersAction) -> None:
@@ -60,7 +66,15 @@ def setup_parser(subparsers: argparse._SubParsersAction) -> None:
     parser.add_argument(
         "--compact",
         action="store_true",
-        help="Use compact syntax for layers",
+        help="Use compact syntax for layers.",
+    )
+    parser.add_argument(
+        "--dry-run",
+        action="store_true",
+        help=(
+            "Print the configuration template and file paths that would be written, "
+            "then exit without writing anything."
+        ),
     )
     parser.set_defaults(func=_create_template)
 
@@ -68,17 +82,27 @@ def setup_parser(subparsers: argparse._SubParsersAction) -> None:
 @run_qgis
 def _create_template(args: CreateTemplateArgs) -> None:
     project = QgsProject()
-    success = project.read(str(args.project))
-    if not success:
+    if not project.read(str(args.project)):
         msg = "Could not read QGIS project"
         raise RuntimeError(msg)
-    config = args.config
-    style_directory = args.style_directory
+
+    feedback = LoggingProcessingFeedback()
     config_style = ConfigStyle.COMPACT_LAYERS if args.compact else ConfigStyle.DEFAULT
-    create_configuration_template(
-        output_file=config,
-        style_folder=style_directory,
-        feedback=LoggingProcessingFeedback(),
-        config_style=config_style,
+    plan = extract_configuration_template(
         project=project,
+        output_file=args.config,
+        style_folder=args.style_directory,
+        config_style=config_style,
+        feedback=feedback,
     )
+    if args.dry_run:
+        _print_plan(plan)
+        return
+    write_configuration_template(plan, feedback=feedback)
+
+
+def _print_plan(plan: TemplatePlan) -> None:
+    print("Would write:")  # noqa: T201
+    for path in plan.planned_files:
+        print(path.resolve())  # noqa: T201
+    print(format_template_yaml(plan.config, plan.config_style))  # noqa: T201

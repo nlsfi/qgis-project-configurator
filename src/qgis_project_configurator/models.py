@@ -176,3 +176,29 @@ class StyleExportResult:
 
     exported_layers: list[str]
     failed_layers: dict[str, str]  # layer_name -> error reason
+
+
+@dataclass(frozen=True)
+class StyleExportTarget:
+    """Planned style file export for a single layer."""
+
+    layer: QgsMapLayer
+    output_path: Path
+    layer_config: dict[str, str]
+
+
+@dataclass(frozen=True)
+class TemplatePlan:
+    """In-memory representation of an extracted template configuration."""
+
+    config: dict[str, Any]
+    output_file: Path
+    style_folder: Path | None = None
+    config_style: ConfigStyle = ConfigStyle.DEFAULT
+    styles: Sequence[StyleExportTarget] = ()
+    style_categories: StyleCategoryFlags = DEFAULT_STYLE_CATEGORIES
+
+    @property
+    def planned_files(self) -> list[Path]:
+        """All file paths that writing this plan would create."""
+        return [self.output_file, *(style.output_path for style in self.styles)]
