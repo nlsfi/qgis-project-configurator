@@ -88,7 +88,10 @@ def setup_parser(subparsers: argparse._SubParsersAction) -> None:
     parser.add_argument(
         "--dry-run",
         action="store_true",
-        help="Exit after compiling the configuration using the provided arguments.",
+        help=(
+            "Compile the configuration using the provided arguments, "
+            "print it and then exit without writing anything."
+        ),
     )
     parser.set_defaults(func=_create_project)
 
