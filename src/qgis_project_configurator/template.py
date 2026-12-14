@@ -24,7 +24,6 @@ from typing import Any
 from qgis.core import (
     QgsLayerTreeLayer,
     QgsLayerTreeNode,
-    QgsMapLayer,
     QgsProcessingFeedback,
     QgsProject,
 )
@@ -33,6 +32,8 @@ from qgis_project_configurator.models import (
     DEFAULT_STYLE_CATEGORIES,
     ConfigStyle,
     StyleCategoryFlags,
+    StyleExportTarget,
+    TemplatePlan,
 )
 from qgis_project_configurator.styles import save_style
 from qgis_project_configurator.yaml_utils import format_template_yaml
@@ -46,32 +47,73 @@ class _StyleFolderConfig:
     relative: Path
 
 
-@dataclass(frozen=True)
-class StyleExportTarget:
-    """Planned style file export for a single layer."""
+def extract_configuration_template(  # noqa: PLR0913
+    project: QgsProject,
+    output_file: Path,
+    *,
+    style_folder: Path | None = None,
+    style_categories: StyleCategoryFlags = DEFAULT_STYLE_CATEGORIES,
+    config_style: ConfigStyle = ConfigStyle.DEFAULT,
+    feedback: QgsProcessingFeedback | None = None,
+) -> TemplatePlan:
+    """Extract an in-memory TemplatePlan from a QgsProject without touching disk."""
+    active_feedback = QgsProcessingFeedback() if feedback is None else feedback
+    return _TemplateExtractor(
+        project,
+        output_file,
+        style_folder=style_folder,
+        style_categories=style_categories,
+        config_style=config_style,
+        feedback=active_feedback,
+    ).extract()
 
-    layer: QgsMapLayer
-    output_path: Path
-    layer_config: dict[str, str]
+
+def write_configuration_template(
+    plan: TemplatePlan,
+    *,
+    feedback: QgsProcessingFeedback | None = None,
+) -> Path:
+    """Write a TemplatePlan's styles and YAML configuration file to disk."""
+    active_feedback = QgsProcessingFeedback() if feedback is None else feedback
+
+    if plan.style_folder is not None:
+        plan.style_folder.mkdir(parents=True, exist_ok=True)
+
+    for target in plan.styles:
+        if not save_style(target.layer, target.output_path, plan.style_categories):
+            active_feedback.pushWarning(
+                f"Failed to save style for layer: {target.layer.name()}"
+            )
+            target.layer_config["style"] = ""
+
+    plan.output_file.parent.mkdir(parents=True, exist_ok=True)
+    plan.output_file.write_text(
+        format_template_yaml(plan.config, config_style=plan.config_style),
+        encoding="utf-8",
+    )
+    return plan.output_file
 
 
-@dataclass(frozen=True)
-class TemplatePlan:
-    """In-memory representation of an extracted template configuration."""
-
-    config: dict[str, Any]
-    output_file: Path
-    config_style: ConfigStyle = ConfigStyle.DEFAULT
-    styles: tuple[StyleExportTarget, ...] = ()
-    style_categories: StyleCategoryFlags = DEFAULT_STYLE_CATEGORIES
-
-    def to_yaml(self) -> str:
-        """Render the YAML string to be written."""
-        return format_template_yaml(self.config, config_style=self.config_style)
-
-    def planned_files(self) -> list[Path]:
-        """List all file paths to be written to."""
-        return [self.output_file, *(target.output_path for target in self.styles)]
+def create_configuration_template(  # noqa: PLR0913
+    project: QgsProject,
+    output_file: Path,
+    *,
+    style_folder: Path | None = None,
+    style_categories: StyleCategoryFlags = DEFAULT_STYLE_CATEGORIES,
+    config_style: ConfigStyle = ConfigStyle.DEFAULT,
+    feedback: QgsProcessingFeedback | None = None,
+) -> dict[str, Any]:
+    """Extract and write a configuration template to files."""
+    plan = extract_configuration_template(
+        project,
+        output_file,
+        style_folder=style_folder,
+        style_categories=style_categories,
+        config_style=config_style,
+        feedback=feedback,
+    )
+    write_configuration_template(plan, feedback=feedback)
+    return plan.config
 
 
 class _TemplateExtractor:
@@ -127,6 +169,11 @@ class _TemplateExtractor:
         return TemplatePlan(
             config=config,
             output_file=self._output_file,
+            style_folder=(
+                self._style_folder_config.absolute
+                if self._style_folder_config is not None
+                else None
+            ),
             config_style=self._config_style,
             styles=tuple(self._style_targets),
             style_categories=self._style_categories,
@@ -165,14 +212,15 @@ class _TemplateExtractor:
         layer = node.layer()
         if layer is None:
             self._feedback.pushWarning(
-                f"Layer for node '{node.name()}' not resolved. Skipping."
+                f"Layer for node '{node.name()}' could not be resolved. Skipping."
             )
             return None
 
         data_provider = layer.dataProvider()
         if data_provider is None:
             self._feedback.pushWarning(
-                f"Data provider for layer '{node.name()}' not resolved. Skipping."
+                f"Data provider for layer '{node.name()}' could not be resolved. "
+                "Skipping."
             )
             return None
 
@@ -211,66 +259,3 @@ def _format_relative_style_path(relative_style_path: Path) -> str:
     if not posix_path.startswith(("..", "/")):
         return f"./{posix_path}"
     return posix_path
-
-
-def extract_template(  # noqa: PLR0913
-    project: QgsProject,
-    output_file: Path,
-    *,
-    style_folder: Path | None = None,
-    style_categories: StyleCategoryFlags = DEFAULT_STYLE_CATEGORIES,
-    config_style: ConfigStyle = ConfigStyle.DEFAULT,
-    feedback: QgsProcessingFeedback | None = None,
-) -> TemplatePlan:
-    """Extract a TemplatePlan from a QgsProject."""
-    active_feedback = QgsProcessingFeedback() if feedback is None else feedback
-    return _TemplateExtractor(
-        project,
-        output_file,
-        style_folder=style_folder,
-        style_categories=style_categories,
-        config_style=config_style,
-        feedback=active_feedback,
-    ).extract()
-
-
-def write_template(
-    plan: TemplatePlan,
-    *,
-    feedback: QgsProcessingFeedback | None = None,
-) -> Path:
-    """Write a TemplatePlan to files."""
-    active_feedback = QgsProcessingFeedback() if feedback is None else feedback
-
-    for target in plan.styles:
-        if not save_style(target.layer, target.output_path, plan.style_categories):
-            active_feedback.pushWarning(
-                f"Failed to save style for layer: {target.layer.name()}"
-            )
-            target.layer_config["style"] = ""
-
-    plan.output_file.parent.mkdir(parents=True, exist_ok=True)
-    plan.output_file.write_text(plan.to_yaml(), encoding="utf-8")
-    return plan.output_file
-
-
-def create_configuration_template(  # noqa: PLR0913
-    project: QgsProject,
-    output_file: Path,
-    *,
-    style_folder: Path | None = None,
-    style_categories: StyleCategoryFlags = DEFAULT_STYLE_CATEGORIES,
-    config_style: ConfigStyle = ConfigStyle.DEFAULT,
-    feedback: QgsProcessingFeedback | None = None,
-) -> dict[str, Any]:
-    """Extract and write a configuration template to files."""
-    plan = extract_template(
-        project,
-        output_file,
-        style_folder=style_folder,
-        style_categories=style_categories,
-        config_style=config_style,
-        feedback=feedback,
-    )
-    write_template(plan, feedback=feedback)
-    return plan.config
