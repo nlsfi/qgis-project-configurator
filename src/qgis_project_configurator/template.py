@@ -56,15 +56,15 @@ def extract_configuration_template(  # noqa: PLR0913
     config_style: ConfigStyle = ConfigStyle.DEFAULT,
     feedback: QgsProcessingFeedback | None = None,
 ) -> TemplatePlan:
-    """Extract an in-memory TemplatePlan from a QgsProject without touching disk."""
-    active_feedback = QgsProcessingFeedback() if feedback is None else feedback
+    """Extract a TemplatePlan from a QgsProject."""
+    feedback = QgsProcessingFeedback() if feedback is None else feedback
     return _TemplateExtractor(
         project,
         output_file,
         style_folder=style_folder,
         style_categories=style_categories,
         config_style=config_style,
-        feedback=active_feedback,
+        feedback=feedback,
     ).extract()
 
 
@@ -73,15 +73,15 @@ def write_configuration_template(
     *,
     feedback: QgsProcessingFeedback | None = None,
 ) -> Path:
-    """Write a TemplatePlan's styles and YAML configuration file to disk."""
-    active_feedback = QgsProcessingFeedback() if feedback is None else feedback
+    """Write a TemplatePlan's style files and YAML configuration file."""
+    feedback = QgsProcessingFeedback() if feedback is None else feedback
 
     if plan.style_folder is not None:
         plan.style_folder.mkdir(parents=True, exist_ok=True)
 
     for target in plan.styles:
         if not save_style(target.layer, target.output_path, plan.style_categories):
-            active_feedback.pushWarning(
+            feedback.pushWarning(
                 f"Failed to save style for layer: {target.layer.name()}"
             )
             target.layer_config["style"] = ""

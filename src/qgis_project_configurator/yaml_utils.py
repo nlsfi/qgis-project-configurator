@@ -47,7 +47,7 @@ _Loader.add_constructor("!include", _include_constructor)
 
 def load_config(path: Path):  # noqa: ANN201
     """Load a configuration file using custom YAML loader."""
-    with path.open() as f:
+    with path.open(encoding="utf-8") as f:
         # The below call is not unsafe: our custom loader inherits yaml.SafeLoader
         return yaml.load(f, _Loader)  # noqa: S506 # nosec B506
 
@@ -81,17 +81,4 @@ def format_template_yaml(
         sort_keys=False,
         default_flow_style=False,
         width=float("inf"),
-    )
-
-
-def write_template_yaml(
-    config: dict[str, Any],
-    output_file: Path,
-    config_style: ConfigStyle = ConfigStyle.DEFAULT,
-) -> None:
-    """Write a template configuration dict to a YAML file."""
-    output_file.parent.mkdir(parents=True, exist_ok=True)
-    output_file.write_text(
-        format_template_yaml(config, config_style=config_style),
-        encoding="utf-8",
     )
