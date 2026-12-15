@@ -184,7 +184,6 @@ class StyleExportTarget:
 
     layer: QgsMapLayer
     output_path: Path
-    layer_config: dict[str, str]
 
 
 @dataclass(frozen=True)

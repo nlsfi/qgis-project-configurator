@@ -84,7 +84,6 @@ def write_configuration_template(
             feedback.pushWarning(
                 f"Failed to save style for layer: {target.layer.name()}"
             )
-            target.layer_config["style"] = ""
 
     plan.output_file.parent.mkdir(parents=True, exist_ok=True)
     plan.output_file.write_text(
@@ -227,31 +226,24 @@ class _TemplateExtractor:
         self._feedback.pushInfo(layer.name())
 
         formatted_style_path = ""
-        style_output_path: Path | None = None
         if self._style_folder_config is not None:
             style_filename = f"{layer.name()}.qml"
-            style_output_path = self._style_folder_config.absolute / style_filename
             formatted_style_path = _format_relative_style_path(
                 self._style_folder_config.relative / style_filename
             )
+            self._style_targets.append(
+                StyleExportTarget(
+                    layer=layer,
+                    output_path=self._style_folder_config.absolute / style_filename,
+                )
+            )
 
         uri = data_provider.uri()
-        layer_config = {
+        return {
             "vector_layer": layer.name(),
             "style": formatted_style_path,
             "table": uri.table() or layer.name(),
         }
-
-        if style_output_path is not None:
-            self._style_targets.append(
-                StyleExportTarget(
-                    layer=layer,
-                    output_path=style_output_path,
-                    layer_config=layer_config,
-                )
-            )
-
-        return layer_config
 
 
 def _format_relative_style_path(relative_style_path: Path) -> str:
