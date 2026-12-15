@@ -206,12 +206,29 @@ class CreateProjectAlgorithm(QgsProcessingAlgorithm):
     @typing.override
     def shortHelpString(self) -> str:
         return (
-            "<p>This tool creates a QGIS project from a map configuration. Parameters:</p>"  # noqa: E501
+            "<p>This tool creates a QGIS project from a map configuration file. "
+            "Parameters:</p>"
             "<ul>"
-            "<li><b>Configuration file</b>: Select the map configuration yaml.</li>"
-            "<li><b>Data source</b>: Select the datasource from the options defined in the configuration file. The datasource could be overridden with a custom geopackage.</li>"  # noqa: E501
-            '<li><b>Geopackage</b>: Custom geopackage used as a data source. "Custom geopackage" must be selected as a Data source. Optional if predefined data source is used</li>'  # noqa: E501
-            "<li><b>Style variant</b> [optional]: Select a style variant defined in the configuration file, or leave on Default to use default layer styles for all layers.</li>"  # noqa: E501
+            "<li>"
+            "<b>Configuration file</b>: "
+            "Select the map configuration file (yaml)."
+            "</li>"
+            "<li>"
+            "<b>Data source</b>: "
+            "Select the datasource from the options defined in the configuration file. "
+            "The datasource could be overridden with a custom geopackage."
+            "</li>"
+            "<li>"
+            "<b>Geopackage</b>: "
+            "Custom geopackage used as a data source. "
+            '"Custom geopackage" must be selected as a Data source. '
+            "Not used if predefined data source is used."
+            "</li>"
+            "<li>"
+            "<b>Style variant</b> [optional]: "
+            "Select a style variant defined in the configuration file, "
+            "or leave on Default to use default layer styles for all layers."
+            "</li>"
             "</ul>"
         )
 

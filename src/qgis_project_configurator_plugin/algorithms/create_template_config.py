@@ -206,12 +206,24 @@ class CreateTemplateMapConfig(QgsProcessingAlgorithm):
         return (
             "<p>This tool creates a template map configuration. Parameters:</p>"
             "<ul>"
-            "<li><b>Configuration file path</b>: File where to save configuration template.</li>"  # noqa: E501
-            "<li><b>Export styles to a folder</b> [optional]: Define a folder if you want to save styles. "  # noqa: E501
-            "If not given, no styles for layers are defined in the configuration.</li>"
-            "<li><b>Style categories to save</b> [optional]: Select which style categories (e.g. Symbology, Labels) "  # noqa: E501
-            "are written to exported QML files when a style folder is specified.</li>"
-            "<li><b>Use compact syntax style for layers</b>: Formats layers on a single line in the resulting YAML.</li>"  # noqa: E501
+            "<li>"
+            "<b>Style categories to save</b> [optional]: "
+            "Select which style categories (e.g. Symbology, Labels) "
+            "are written to exported QML files when a style folder is specified."
+            "</li>"
+            "<li>"
+            "<b>Use compact syntax style for layers</b>: "
+            "Formats layers on a single line in the resulting YAML."
+            "</li>"
+            "<li>"
+            "<b>Configuration file path</b>: "
+            "File where to save configuration template."
+            "</li>"
+            "<li>"
+            "<b>Export styles to a folder</b> [optional]: "
+            "Define a folder if you want to save styles. "
+            "If not given, no styles for layers are defined in the configuration."
+            "</li>"
             "</ul>"
         )
 
