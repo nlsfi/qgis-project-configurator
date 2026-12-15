@@ -202,7 +202,7 @@ def test_invalid_layers_are_skipped_with_warnings(
     )
 
 
-def test_style_save_failure_leaves_style_path_empty(
+def test_style_save_failure_logs_warning_and_keeps_planned_style_path(
     tmp_path: Path,
     mock_feedback: MagicMock,
     mock_project: MagicMock,
@@ -220,7 +220,7 @@ def test_style_save_failure_leaves_style_path_empty(
         project=mock_project,
     )
 
-    assert result["layer_tree"][0]["style"] == ""
+    assert result["layer_tree"][0]["style"] == "./styles/water.qml"
     mock_feedback.pushWarning.assert_called_with(
         "Failed to save style for layer: water"
     )
